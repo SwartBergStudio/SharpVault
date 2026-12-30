@@ -4,7 +4,7 @@ SharpVault stores passwords and secrets, so we take security reports seriously.
 
 ## Supported versions
 
-SharpVault is in early development. Security fixes are applied to the latest code on `main` only.
+SharpVault has no stable release yet. Security fixes are applied to the latest code on `main` only.
 
 ## Reporting a vulnerability
 

@@ -113,7 +113,6 @@ Set `ForwardedHeaders` on both the Web and the API, with `KnownNetworks` or `Kno
 
 - Real Azure Table Storage. Every test runs against Azurite.
 - Firefox and Safari. Web Crypto and the clipboard are not checked there.
-- MAUI WebViews. The MAUI app is not built (`feature/maui-app`), and Web Crypto on a MAUI custom scheme is unverified.
 - A visitor with no `User-Agent` header. No test opens a link that way end to end.
 - An ingress that strips empty headers. If one does, the proof fails closed and the link is not consumed.
 - Performance budgets (spec section 7.3) were not run. No benchmark result is claimed.

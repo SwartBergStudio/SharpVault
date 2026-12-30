@@ -1,6 +1,6 @@
 # SharpVault product requirements
 
-SharpVault is a full-featured password and secrets manager that a company runs for its own employees, comparable to Keeper or 1Password Business. Each deployment is connected to one Microsoft Entra ID tenant.
+SharpVault is a password and secrets manager that a company runs for its own employees. Each deployment is connected to one Microsoft Entra ID tenant.
 
 The `planner` agent plans every feature against this document. Requirement ids (for example `SHR-3`) are referenced in plans, tests and pull requests.
 
@@ -102,18 +102,6 @@ The `planner` agent plans every feature against this document. Requirement ids (
 - **ADM-3** Transfer request expiry (TRF-5).
 - **ADM-4** Idle auto-lock timeout and clipboard clear timeout.
 - **ADM-5** Every settings change is audited.
-
-## 10. Later phases (Keeper-level features)
-
-Not in the first release, but the design must not block them:
-
-- Import from Keeper, Bitwarden, 1Password and CSV; encrypted export
-- TOTP codes stored with logins, file attachments
-- Password health report (weak, reused, old passwords) and breach checks
-- Browser extension and mobile autofill
-- Teams (share with an Entra group instead of individuals)
-- Emergency access set up by the user in advance
-- Multi-tenant hosted edition
 
 ## Open questions
 

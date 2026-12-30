@@ -14,7 +14,7 @@ EFF Large Wordlist for Passphrases, Electronic Frontier Foundation, licensed und
 
 ## MudBlazor
 
-Copyright (c) 2021 MudBlazor. MIT licence. NuGet package `MudBlazor` 9.11.0 as pinned in `Directory.Packages.props`, referenced unmodified. Its stylesheet and scripts are served from the package static web assets. The licence below is the `LICENSE` file inside the package.
+Copyright (c) 2021 MudBlazor. MIT licence. NuGet package `MudBlazor` 9.17.0 as pinned in `Directory.Packages.props`, referenced unmodified. Its stylesheet and scripts are served from the package static web assets. The licence below is the `LICENSE` file inside the package.
 
 ```
 MIT License

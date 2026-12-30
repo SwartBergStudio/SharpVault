@@ -2,7 +2,7 @@
 
 The SharpVault look is called Vault Steel: a machined vault at night. Surfaces are blued graphite and deep navy. Brass is the one accent, and it marks the primary action, the focus ring and a revealed secret. Secret values sit in monospace text with ligatures off.
 
-The UI is built on MudBlazor 9.11.0 (MIT). Vault Steel is a MudBlazor theme plus one small stylesheet. Both live in `src/SharpVault.UI.Shared`, so the Web app and the planned MAUI app share them.
+The UI is built on MudBlazor 9.17.0 (MIT). Vault Steel is a MudBlazor theme plus one small stylesheet. Both live in `src/SharpVault.UI.Shared`.
 
 ## Where things are
 
@@ -151,7 +151,7 @@ The API sends `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form
 
 Why the Web policy is this:
 
-- **`style-src 'self' 'unsafe-inline'`.** MudBlazor 9.11.0 sets inline `style` attributes at runtime and has no nonce support, so hashes do not work. `'unsafe-inline'` appears only in `style-src`. Narrower forms fail (table below). CSS injection is the residual risk. Exfiltration through CSS stays closed, because `default-src`, `img-src`, `font-src` and `connect-src` remain `'self'`.
+- **`style-src 'self' 'unsafe-inline'`.** MudBlazor 9.17.0 sets inline `style` attributes at runtime and has no nonce support, so hashes do not work. `'unsafe-inline'` appears only in `style-src`. Narrower forms fail (table below). CSS injection is the residual risk. Exfiltration through CSS stays closed, because `default-src`, `img-src`, `font-src` and `connect-src` remain `'self'`.
 - **`img-src 'self' data:`.** The MudBlazor stylesheet contains a `data:image/png` URL, so `data:` must stay. The earlier plan item to drop it was wrong.
 - **Script policy is unchanged.** No inline script, no `on*` attributes and no `javascript:` URLs.
 
@@ -217,16 +217,7 @@ The appearance tests (palette, WCAG contrast, font and size budgets, reduced mot
 
 `MudTestContext` adds `Services.AddMudServices()` and sets `JSRuntimeMode.Loose`. `ShellTestContext` extends it for shell and page tests.
 
-## MAUI notes
-
-The planned MAUI app (`feature/maui-app`) must:
-
-- link `_content/SharpVault.UI.Shared/css/app.css` and `_content/MudBlazor/MudBlazor.min.css` from its `wwwroot/index.html`, and the MudBlazor script;
-- set `<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />` and `<meta name="color-scheme" content="dark light" />`;
-- set the iOS and Mac Catalyst minimum to 15.4, because the stylesheet uses `:focus-visible` and `dvh`.
-
 ## Not done yet
 
 - Browser checks for the skip link and dialog focus. The E2E project has the CSP and page-error check and the idle checks, but no skip-link or dialog-focus journey yet.
-- The MAUI `index.html` and the iOS minimum, which come with `feature/maui-app`.
 - Pages still use a few MudBlazor primitives directly (`MudText`, `MudPaper`, `MudTh` and `MudTd`). The rule is that pages use the wrappers. Moving them is open work.

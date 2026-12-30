@@ -470,7 +470,7 @@ public override Task ImportData_ShouldReturnSuccess()
 
 ## UI End-to-End Tests
 
-**Status: not built.** There is no `tests/SharpVault.E2ETests` project yet (plan item T3.13). The planned harness is: xunit v3 like the other test projects; `Microsoft.Playwright` 1.63.0 with the system Chrome (`Channel = "chrome"`, no browser download); an Azurite container; the API and the Web hosted in-process on Kestrel, with a fallback to the built assemblies as processes if in-process hosting does not work; local mode; `Category=E2E`; and page objects that use `#id` selectors only. The planned tests include the sign-in and admin journeys, a picker test with JavaScript disabled, `EveryVisitedPage_ProducesZeroCspViolationsAndNoPageErrors` and an idle timeout test. The examples below show the general Playwright pattern. They are not repository code.
+The browser journeys are in `tests/SharpVault.E2ETests` (`Category=E2E`) and use the system Chrome. `docs/TESTING.md` describes the harness and the commands. The examples below show the general Playwright pattern. They are not repository code.
 
 ### Test Class Hierarchy
 

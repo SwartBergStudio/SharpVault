@@ -2,6 +2,8 @@
 
 This file tracks what is done, what is in progress and what comes next, so each work session can continue where the last one stopped. It has three sections: Done, In progress and Next.
 
+All planned features are built and merged to `main` (last merge: SwartBergStudio/SharpVault#35, 2026-12-30). SharpVault is a web app only. There is no .NET MAUI, mobile or desktop app, and none is planned. Branch names in the entries below are history.
+
 ## Done
 
 - Repository setup: README, AGPL-3.0 license, CLAUDE.md conventions, CODEOWNERS, SECURITY.md, CONTRIBUTING.md, issue and pull request templates, .editorconfig with license header, .gitattributes.
@@ -53,7 +55,7 @@ This file tracks what is done, what is in progress and what comes next, so each 
   - Shell: skip link, `main` landmark with `main-content`, header, side nav, account menu, error boundary, idle lock (`IdleLock:Timeout`, default 15 minutes, configuration only).
   - Content Security Policy for the web app: `style-src 'self' 'unsafe-inline'` (MudBlazor needs it, see `docs/THEME.md`). `img-src` keeps `data:`.
   - Removed: the hand-written icon component and its names, the shared Alert, DialogShell, SecretFrame and StatusBadge components, the Lucide icon set, and the design tokens in `app.css`. `app.css` now holds only what the MudBlazor UI uses.
-- Docs and skills pass for plan item T3.12 (branch `feature/local-debug-auth`, not committed):
+- Docs and skills pass for plan item T3.12 (branch `feature/local-debug-auth`):
   - The skills `sharpvault-blazor-ui`, `sharpvault-entra-auth`, `sharpvault-integration-testing` and `sharpvault-security-performance-testing`, and the UI section of `CLAUDE.md`, now describe the code.
   - `docs/THEME.md` corrected: the static page component list, the forced-colours and print colours, which wrappers check their id, the wrapper parameters, the accessor cache key, and the idle lock with `idle-boot.js`.
   - The security skill said the API allows only configured CORS origins, but no CORS policy is configured. Corrected. The integration skill said the API tests use a custom test handler, but they use the real JwtBearer pipeline with a test key. Corrected.
@@ -96,9 +98,9 @@ This file tracks what is done, what is in progress and what comes next, so each 
   - Storage: `Vaults`, `SecretAuditLog` and `Maintenance` tables. Transactions of at most 100 actions. A structural folder change takes a per-vault lock with a touch of the key ring row (`TouchKeyRing`).
   - Web: `/vault`, `/vault/unfiled`, `/vault/secrets/new`, secret detail, edit, history and `/vault/recycle-bin` pages, in interactive server mode.
   - Access: `ISecretAccessPolicy`. The owner policy came first. Sharing (Stage 5) added the shared resolution (`ResolveSharedAsync`).
-  - Added after this stage: sharing (Stage 5) and transfers with `ReEncryptTo` (Stage 6). Still not built: the audit search and history screens (AUD-4, AUD-5).
+  - Added after this stage: sharing (Stage 5) and transfers with `ReEncryptTo` (Stage 6). The audit search and activity screens (AUD-4, AUD-5) came with enterprise readiness.
   - Counts recorded when the work was done: unit 4,443 passed and 2 skipped, integration 2,552 passed (see the G13t results below). These were not re-run in the docs pass.
-- Vault documentation pass (branch `feature/local-debug-auth`, not committed). Files: `docs/STORAGE.md` (tables, vault keys, transactions), `docs/ENCRYPTION.md` (status, storage, the D1 and D2 decision, the field table, unwrap counts, history ids and crypto-shredding), `docs/VAULT.md` (new), `docs/TESTING.md` (vault helpers and filters), `docs/LOCAL-DEV.md` (vault in local mode, key change, and the picker header list), and `README.md` (feature list, status and architecture). Statements were checked against the code and, where the notes named them, against the tests. Mismatches are listed below.
+- Vault documentation pass (branch `feature/local-debug-auth`). Files: `docs/STORAGE.md` (tables, vault keys, transactions), `docs/ENCRYPTION.md` (status, storage, the D1 and D2 decision, the field table, unwrap counts, history ids and crypto-shredding), `docs/VAULT.md` (new), `docs/TESTING.md` (vault helpers and filters), `docs/LOCAL-DEV.md` (vault in local mode, key change, and the picker header list), and `README.md` (feature list, status and architecture). Statements were checked against the code and, where the notes named them, against the tests. Mismatches are listed below.
   - Doc wording changes:
     - `docs/LOCAL-DEV.md`, the "Where the picker is reachable" section said the picker is hidden by any `X-Forwarded-*` header. The guard checks `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `X-Original-For`, `X-Original-Proto`, `X-Original-Host`, `Via` and `X-Real-IP`. A lone `X-Forwarded-Port` or `X-Forwarded-Prefix` passes, which is harmless. Fixed in the doc.
     - The test plan's infrastructure step said to replace `IKeyWrapProvider` with the counting wrapper. The code replaces `IEnvelopeEncryptor` over the counting wrapper. `docs/TESTING.md` describes what is built.
@@ -158,7 +160,7 @@ This file tracks what is done, what is in progress and what comes next, so each 
 - Test-count corrections: 9 threat names were already covered under other names, so the plan names were corrected.
 - Unit suite flakes, earlier: `9b4eb95` and `2b666fa` (see the test-suite list above).
 - Plan correction, G13t: the plan's write count for a recycle was wrong. A recycle is a delete plus an add, so the count is `ceil(2*(n+k)/99)` (11 for n=500, k=10).
-- Sharing, Stage 5 (uncommitted, branch `feature/local-debug-auth`). Requirement ids SHR-1 to SHR-6. Details: `docs/SHARING.md`.
+- Sharing, Stage 5 (branch `feature/local-debug-auth`). Requirement ids SHR-1 to SHR-6. Details: `docs/SHARING.md`.
   - Grants: View, Edit or Manage for one recipient on one item. Each grant is two rows in the owner's partition, written in one transaction. Create needs Manage, change needs the grant's `If-Match`, revoke needs the owner or the grant's creator and takes no `If-Match`. At most 100 grants per item.
   - Folder shares are evaluated at read time by walking up the folder chain. The effective level is the highest of the direct grant and the ancestor grants (D2, D9).
   - Recipients come from the directory: Microsoft Graph in Entra mode (`User.ReadBasic.All`, application permission), and the `Users` table in local mode.
@@ -169,8 +171,8 @@ This file tracks what is done, what is in progress and what comes next, so each 
   - A Dismissed lock revokes the grants the locked user received, one audited revoke each.
   - Audit events: `SecretShared`, `SecretShareChanged`, `SecretShareRevoked`, `FolderShared`, `FolderShareChanged`, `FolderShareRevoked`, `ShareErased`.
   - One-time share links were added later (see [ONE-TIME-LINKS.md](ONE-TIME-LINKS.md)).
-- Transfers, Stage 6 (uncommitted, branch `feature/local-debug-auth`). Requirement ids TRF-1 to TRF-10, RSN-1, and LCK-1 to LCK-5 (minimal lock). Details: `docs/TRANSFERS.md`.
-  - Admin lock and unlock with a category and a 20-character reason. Lock status is checked on each request. Scheduled locks (LCK-6) are not built.
+- Transfers, Stage 6 (branch `feature/local-debug-auth`). Requirement ids TRF-1 to TRF-10, RSN-1, and LCK-1 to LCK-5 (minimal lock). Details: `docs/TRANSFERS.md`.
+  - Admin lock and unlock with a category and a 20-character reason. Lock status is checked on each request. Scheduled locks (LCK-6) came later, see the enterprise readiness entry.
   - Transfer requests need a second active admin. Approval, rejection, withdrawal (rejection by the requester), abort and a 7-day expiry. Four-eyes rules: the requester cannot approve, and the source and target cannot act on the transfer (404).
   - Background job with a single lease, a saved state after each step, hidden staging rows in the target's partition (`x_`), a release, a publish, grant reassignment and completion. Blocked states retry every 30 seconds.
   - Re-encryption of values, notes, history, metadata and folder names under the target's keys (`ReEncryptTo`). The per-secret data key is moved unchanged (D15).
@@ -219,7 +221,7 @@ This file tracks what is done, what is in progress and what comes next, so each 
   9. Cosmetic, still open: the folder tree delete icon wraps, "Value" is shown twice on the secret detail, and the bin's date format differs from the other lists.
 - Earlier defects and records that stay open are listed under In progress and Next.
 
-- **Outstanding fixes and review round (uncommitted, `feature/local-debug-auth`).** Each entry gives what was wrong, how it was found and how it is checked. Test names are the ones in the tree. A red run is noted only where one is recorded. The docs pass ran no tests.
+- **Outstanding fixes and review round (`feature/local-debug-auth`).** Each entry gives what was wrong, how it was found and how it is checked. Test names are the ones in the tree. A red run is noted only where one is recorded. The docs pass ran no tests.
   1. **Stale stage writes in transfers.** Cause: the stage upsert had no ETag, so a runner that stalled after saving its job could write later, after another runner had moved on. That could add a copy that published again under a new id, or overwrite an owner's edit. Found by reading `TableTransferStagingStore` and its callers. Fix: a fence row per transfer (`x_{transferId:N}-fence`), taken by each stage pass. Every stage transaction starts with an ETag-checked update of it. Completion, abort and cleanup take and delete it. Check: `StaleStageWrite_AfterAnotherRunnerCompleted_LeavesNoStagedRow`, `StaleStageWrite_WhileAnotherRunnerPublishes_TargetGetsEachSecretOnce`, `StaleStageWrite_OwnerEditedInBetween_TargetGetsTheEditedValue`, `Completed_LeavesNoFenceRow`. No old-code red is recorded.
   2. **Fence deleted unconditionally.** Cause: the first version deleted the fence with `ETag.All`. Found in review. Fix: the release deletes with the ETag of the fence it holds. Check: code reading only. No test name is recorded.
   3. **A locked, no-role or guest user never reached Access denied.** Cause: the API's 403 mapped to `Ended`, so the Web signed the user out into "Sign in required" instead. Found in the review round. Fix: a 403 maps to `SharedSessionState.Forbidden`, which ends the session locally. Red: `SharedSessionClient_Check_MapsEveryStatus` (403 case) and `Revalidator_ApiSaysForbidden_EndsLocally` failed, and E2E `LockedUser_FreshSignIn_LandsOnAccessDenied` timed out. Green: unit filter 627 passed, E2E `LockJourneyTests` 2 passed.
@@ -245,7 +247,7 @@ This file tracks what is done, what is in progress and what comes next, so each 
   23. **Test cleanup.** Seven test files and the listed methods were removed: appearance, wording and framework tests. The test rule is now logic only (see [TESTING.md](TESTING.md#rules)). The rule `RazorSources_IconOnlyButtons_HaveAccessibleName` was dead: it looked for a class that no longer exists, so it could never fail. `IconButton_BlankLabel_Throws` is the real guard.
   24. **Later changes (owner notes; not all checked in this pass).** `ReleaseFenceAsync` takes the fence and uses its ETag (item 2). `UserCountsDto.ItemCount` replaces `SecretCount`, and the label is "Shares on their items". Idle is tracked per session in `SessionActivityMap`. Signed-in users at `/` go to `/vault`, "Home" is gone from the side menu, and "Start page" on Access denied shows only when anonymous. Folder tree rows align.
 
-- One-time share links (OTL), branch `feature/one-time-share-links`, not committed. Requirements OTL-1 to OTL-9, the link part of LCK-3, and AUD-2 and AUD-3 for link create, open and revoke. Details: [ONE-TIME-LINKS.md](ONE-TIME-LINKS.md).
+- One-time share links (OTL), branch `feature/one-time-share-links`. Requirements OTL-1 to OTL-9, the link part of LCK-3, and AUD-2 and AUD-3 for link create, open and revoke. Details: [ONE-TIME-LINKS.md](ONE-TIME-LINKS.md).
   - The link key stays in the URL fragment. The browser encrypts and decrypts (AES-256-GCM, optional passphrase with PBKDF2-HMAC-SHA256 at 600,000 iterations). The server stores opaque bytes.
   - Web-to-API gateway proof signed with `WebGateway:Key`. Open rows carry the visitor's address and user agent. Lock and unlock sweep the user's links, and the purge removes expired links.
   - Defects found and fixed in this branch. Each entry names the test or build that showed the defect, and the fix was checked against it:
@@ -260,7 +262,7 @@ This file tracks what is done, what is in progress and what comes next, so each 
     - Test defects, not production: the expiry race test did not race; a rate-limit test did not prove the storage calls; the Web relay's gateway client was not routed in the test host; threats T37 and T38 had no tests.
   - Not verified: see In progress.
 - Audit client address (`feature/audit-client-address`, defect O5). Signed-in audit rows held the Web host's address, because the API saw the Web as its caller. The Web now sends the address it captured in the signed proof. Behind an ingress without forwarded headers the address is still the ingress's. Rows written before the fix keep the Web host's address.
-- Enterprise readiness (branch `feature/enterprise-readiness`, uncommitted). Docs: [DEPLOYMENT.md](DEPLOYMENT.md) and [AUDIT.md](AUDIT.md), with the updated storage, Entra, one-time link, transfer, vault, local development and encryption pages.
+- Enterprise readiness (branch `feature/enterprise-readiness`). Docs: [DEPLOYMENT.md](DEPLOYMENT.md), with the updated storage, Entra, one-time link, transfer, vault, local development and encryption pages.
   - Admin settings at `/admin/settings`, stored in the `Settings` table with ETag concurrency. They cover guest access, one-time links, the link lifetime, the transfer request lifetime, the idle timeout and the clipboard delay. Reads are cached for 15 seconds, and a failed read is cached for 5 seconds. Each change writes `SettingsChanged` (90).
   - Scheduled locks (LCK-6): a schedule from 5 minutes to 365 days ahead, a cancel, and a job that applies due locks (`LockSchedules` table, lease `scheduled-locks`). Events 100 to 104. A transfer whose source lock is only scheduled waits in `SourceLockPending`, and retries every 5 minutes.
   - Audit log search at `/admin/audit` (AUD-4) and CSV export (AUD-5 for admins). The export writes `AuditLogExported` (80) before it reads rows. Owners see the activity of their own secrets at `/vault/secrets/{id}/activity`.
@@ -281,7 +283,7 @@ This file tracks what is done, what is in progress and what comes next, so each 
     - A lost reply in the second part of a split write is tested (`Submit_SecondChunkReplyLost_FinishesAndReturnsAUsableKeyRingETag`). It passed at once.
     - Test defect: `Load_ConflictOrInvalid_ShowsTheGenericTextWithoutServerDetail` searched for `4711`, which a random id in the page can contain. It now uses text that no id can contain.
   - The reviewer approved the branch and all of these fixes on 2026-12-28. This was before the operations and backup work below. `EraseSecret_100Grants_UnderOneSecond` can still go over its limit on a busy PC, and `main` was slower.
-- Operations readiness and backup tool (branch `feature/enterprise-readiness`, not committed). The plan was a working document outside the repository. Each defect below has its cause, its fix and the test that covers it. No before-and-after run is recorded for these, unless a line says so.
+- Operations readiness and backup tool (branch `feature/enterprise-readiness`). The plan was a working document outside the repository. Each defect below has its cause, its fix and the test that covers it. No before-and-after run is recorded for these, unless a line says so.
   - Defect fixed: the `.gitignore` rule `Backup*/` hid 38 C# files of the backup tool and its tests, so a fresh clone would not have built. The code folders are now `Export` and `DataBackup`, the rule has no exceptions, and `*.svbk` backup files are ignored too. Checked by building a copy made only from the files git lists.
   - Defect fixed: when two admins locked, unlocked, or cancelled the scheduled lock of the same user at the same moment, both were told it worked and the audit log named both. The handlers took a conflict followed by the wanted state as their own saved write. The user store now recognises its own writes by `WriteId`, so the handlers no longer guess. Tests: `SetStatus_OtherAdminMadeTheSameChangeFirst_IsRejectedAndClearsCache`, `Cancel_OtherAdminCancelledFirst_IsNotFoundAndNotAudited`.
   - Defect fixed: a sign-out retry gave up when Entra was down, although it held a usable token. It now waits at most 1 second for a new token and then uses the held one. Test: `Revoke_RetryWhileEntraIsDown_UsesTheHeldToken`.
@@ -296,27 +298,26 @@ This file tracks what is done, what is in progress and what comes next, so each 
   - H4 test (the stale runner takes the fence). The planned test was missing. Added `StaleRunner_TakingTheFence_FailsOnItsJobSave_AndTheLiveRunnerFinishes` in `TransferStaleStageTests`. It asserts that the takeover runner finishes, each secret reaches the target once, and the fence row is gone. Not run in this pass.
   - Container images. `sharpvault-api`, `sharpvault-web` and `sharpvault-backup`, base image `noble-chiseled-extra`, user `1654`. The `containers` CI job builds archives only and pushes nothing. Tests: `ContainerProjectsTests` (unit, all three projects) and `ContainerPublishTests` (`Category=Container`, API and Web, no development settings or key files in the output).
   - Backup and restore tool (`src/SharpVault.Backup`): `backup`, `verify` and `restore`, exit codes 0 to 3. Backup files use AES-256-GCM with HKDF-SHA256 keys and an HMAC-SHA256 manifest. The key comes from `Backup__Key`, which the operator holds. Transfers that run or clean up stop a backup. A restore writes only into empty tables and needs `--confirm-rollback`. The restore marker stops the API starting until the restore finishes. The restore writes one `DataRestored` row (120). Plan corrections, recorded before the code was written: the restore wrote its marker before verification, and a finished restore could run again. The code verifies first and refuses a second run (`Restore_RerunTwice_WritesOneDataRestoredRow`, `Backup_FileChangedBeforeRestore_FailsVerificationAndLeavesNoMarker`). Other tests: `Journey_SecretCreatedBeforeBackup_RevealsAfterRestoreWithTheSameWrappingKey`, `Restore_LostReplyOnMarkerInsert_CompletesWithOneMarker`, `Restore_WithoutConfirmRollback_RefusesAndPrintsBackupTimes`, `Restore_MarkerFromAnotherBackup_RefusesAndWritesNothing`, `Restore_AnyTargetTableHasRows_RefusesAndWritesNothing`, `Restore_LinkOpenedAfterBackup_StaysGone`, `Backup_TransferActiveAtStartOrEnd_Fails`, `Backup_VaultPartitionChangedDuringPassOne_RecopiesIt`, `Backup_PartitionNeverStable_FailsAfterFiveAttempts`, `Verify_ManifestEdited_FailsHmac`, `Verify_FileByteFlipped_Fails`, `RoundTrip_EveryColumnType_IsExact`, `ApiStart_RestoreMarkerIncomplete_RefusesToStart`, and the unit tests in `UnitTests/DataBackup/`. The tests live under `DataBackup/` folders, not `Backup/`. Not run against Azure.
-  - Docs: `DEPLOYMENT.md` (rotation, health, metrics and alerts, shared reveal limit, containers, backup runbook), `ENTRA-SETUP.md` section 8, `STORAGE.md`, `AUDIT.md`, `TESTING.md`, `LOCAL-DEV.md` and `README.md`.
+  - Docs: `DEPLOYMENT.md` (rotation, health, metrics and alerts, shared reveal limit, containers, backup runbook), `ENTRA-SETUP.md` section 8, `STORAGE.md`, `TESTING.md`, `LOCAL-DEV.md` and `README.md`.
   - The vault write audit gap is fixed by `RecoverableWrites` (recorded 2026-12-28, see the vault entries above). It is removed from Next.
 
 Final test run (2026-12-28): unit 5,039 passed and 3 skipped, AppHost 70, integration 3,897 passed and 1 skipped, container images 2, browser 21, timing 25 and 143. The browser and container tests ran before the last change, which touched only one timing test. Two of the 4 skipped tests run on Linux only, and they passed there in a container. Line coverage: Application 97.5%, Infrastructure 96.7%, Authentication 97.9%, Domain.Encryption 100%, Infrastructure.Encryption 98.4%, PasswordGeneration 97.1%
-- Guard tests and unused code removed (branch `feature/enterprise-readiness`, not committed). Owner decision, 2026-12-30: tests prove application logic. Source-scan, convention and endpoint-metadata tests are gone, and only the guards that keep secrets out remain (`docs/TESTING.md`). Some entries above name tests that no longer exist.
+- Guard tests and unused code removed (branch `feature/enterprise-readiness`). Owner decision, 2026-12-30: tests prove application logic. Source-scan, convention and endpoint-metadata tests are gone, and only the guards that keep secrets out remain (`docs/TESTING.md`). Some entries above name tests that no longer exist.
   - Removed production code that only tests used, or nothing used: `SharedRevealLimitMetadata`, `VaultAuditWriter.WriteManyAsync`, `ApiAccessToken.NoToken`, `TransferKeys.NoticeTransferIdFromRowKey`, and unused constants in `SharingLimits`, `TransferLimits`, `TransferMessages`, `MaintenanceKeys`, `SharpVaultTheme` and `WebRoutes`. The audit writer tests now call `WriteCommittedManyAsync`, which production uses.
   - Added `RevealSharedSecret_TwoHosts_SharedLimitHoldsAcrossHosts`. No behaviour test covered the reveal limit on shared secrets.
   - Test defect fixed: `GetMe_RowWithUnknownStatus_Returns403` and `GetMe_RowWithMissingStatusColumn_Returns403` expected no audit row, but the first refusal of a locked user in each interval is audited on purpose. They passed only when an earlier test had already used the interval. They now accept at most one `LockedUserDenied` row. Check: two rows of the first test failed when run on their own, and both tests pass now. The second had the same wrong expectation but was not seen failing.
 
 ## In progress
 
-- **Enterprise readiness: not committed, not verified in Azure.** The code is on the uncommitted tree. The reviewer approved the branch on 2026-12-28. The operations and backup work after that has not been reviewed, and it has not been run in the docs pass. The items below were checked against the code only, or not at all.
+- **Enterprise readiness: merged, not verified in Azure.** The reviewer approved the branch on 2026-12-28. No review is recorded for the operations and backup work after that. The items below were checked against the code only, or not at all.
   - Key Vault key versions: the API re-reads the newest key version within one `Encryption:KeyVaultRefreshInterval`, so a restart is not needed. The refresh is tested with fakes only. An idle instance refreshes too, because every rewrap run starts by wrapping a test key. A version disabled in Key Vault still wraps on an instance that has not refreshed, and later unwraps fail (see Next).
   - Table Storage roles: start-up lists tables and creates missing ones. Whether `Storage Table Data Contributor` gives the list right, and whether the Web's write access can be limited to `DataProtectionKeys`, are not verified. DEPLOYMENT.md recommends a separate storage account for the key ring.
   - Key Vault roles: DEPLOYMENT.md and ENCRYPTION.md use the built-in role Key Vault Crypto Service Encryption User. It has not been tried against a real vault.
   - Entra sign-in, the Microsoft Graph directory search, Key Vault wrap and unwrap, and the Web key ring against a real vault: all tested with fakes or Azurite only.
   - Event numbers 80 and 90 to 112 are in `AuditEventType`. The owner should confirm the numbers before the first production data is written.
   - Plan and code disagreements settled in favour of the code: the renamed-secret audit row is written before the publish step (the plan said after); the Web uses the Key Vault-protected ring outside Development, and the framework file ring in Development when neither Data Protection setting is set.
-- **One-time links: not verified.** Real Azure Table Storage (Azurite only). Firefox and Safari. MAUI WebViews (not built). A visitor with no `User-Agent` header, end to end. An ingress that strips empty headers. Performance budgets (section 7.3) were not run, so no benchmark result is claimed. Mutation proofs were not run and are not claimed.
-- **Uncommitted tree.** Everything since `595d48a` is uncommitted on `feature/local-debug-auth`, at the owner's request. Nothing has been committed or pushed.
-- **Counts at the last full run (2026-11-06, uncommitted tree):** build 0 warnings. Unit 6,011 passed and 2 skipped (Unix only). Integration 4,515. AppHost 67. E2E 12 (`Category=E2E`, about 11 minutes). Performance 23 unit and 109 integration. Coverage: Application 97.7, Infrastructure 97.4, Authentication 98.4, Domain.Encryption 100.0, Infrastructure.Encryption 99.1, PasswordGeneration 97.1, all over their `ci.yml` limits. No vulnerable packages. `SiteTour` passed separately (`Category=SiteTour`).
+- **One-time links: not verified.** Real Azure Table Storage (Azurite only). Firefox and Safari. A visitor with no `User-Agent` header, end to end. An ingress that strips empty headers. Performance budgets (section 7.3) were not run, so no benchmark result is claimed. Mutation proofs were not run and are not claimed.
+- **Counts at the last full run before that work (2026-11-06):** build 0 warnings. Unit 6,011 passed and 2 skipped (Unix only). Integration 4,515. AppHost 67. E2E 12 (`Category=E2E`, about 11 minutes). Performance 23 unit and 109 integration. Coverage: Application 97.7, Infrastructure 97.4, Authentication 98.4, Domain.Encryption 100.0, Infrastructure.Encryption 99.1, PasswordGeneration 97.1, all over their `ci.yml` limits. No vulnerable packages. `SiteTour` passed separately (`Category=SiteTour`).
 - **Failing-first records are partly reconstructed.** The working evidence file was overwritten in one review round. Its earlier section was rebuilt from agent reports, not original run output, and says so. The later review rounds are original records. Some entries are guards that passed before the change, and those are marked.
 - **Plan tests covered under other names.** `Markup_OutsideCommonAndBase_OnlyTheFourProvidersAreDirectMud` is `MudProviderExceptions_AreOnlyTheFourAppRootProvidersInTheMainLayout`. `MainLayout_AuthenticationLost_RemovesTheBodyContent` is the browser test `LockedUser_OpenPageWithRevealedValue_LeavesTheDomAtTheNextRevalidation`, because bUnit cannot drive the router's authorization view. `SignInLink_InvalidId_Throws` is `Link_InvalidId_Throws`. `StaleRunner_TakingTheFence_FailsOnItsJobSave_AndTheLiveRunnerFinishes` now exists under its planned name in `TransferStaleStageTests`, and it was added with the operations work. The names `StaleRunner_ConcurrentAbortChangesTheJob_FailsOnItsJobSave_AndTheCleanupFinishes` and `FenceStolenMidStage_RunnerStopsThenNextRunCompletes` cover parts of the same risk.
 - **Test cleanup.** The seven planned files are deleted, and the planned methods were removed. `SiteTour`, `SignInLandingTests` and `WebPagePerformanceTests` were added, with the three gap guards. The three guards for the disconnected and revealed values are not mutation-proved.
@@ -325,7 +326,7 @@ Final test run (2026-12-28): unit 5,039 passed and 3 skipped, AppHost 70, integr
   - Real Azure Table Storage: fence and batch behaviour, including which action index Azure returns on a failed transaction, and purge batches. Azurite only. Start-up lists tables, so the identity needs listing rights, and whether `Storage Table Data Contributor` gives them is not verified.
   - Key Vault throttling on a large transfer (D27).
   - Firefox and Safari: the clipboard, and the dialog reopen race there.
-  - The pinned workflow and the `e2e` job run in CI only after the owner pushes. The `e2e` job relies on the system Chrome on the runner, which is not checked.
+  - The `e2e` CI job relies on the system Chrome on the runner, which is not checked.
   - The three guards are not mutation-proved: `StyleSheets_Disconnected_HidesSensitiveValues`, `SecretField_Revealed_ValueIsMarkedSensitiveOnlyWhileRevealed` and `Open_GeneratedValue_IsMarkedSensitive`. The reviewer can do the mutation by hand, only if the owner agrees.
   - Timing: `AccessPerformanceTests` (p95 under budget and slowest under 5 times the budget) and `EraseSecret_100Grants_UnderOneSecond` have not been run on a quiet machine.
   - Demotion (D11): not verified against a tenant.
@@ -398,14 +399,7 @@ Final test run (2026-12-28): unit 5,039 passed and 3 skipped, AppHost 70, integr
 25. **Backup limits.** 50,000 rows or 32 MiB per file. Five pass-two attempts, one second apart. At most 1,000 distinct data key ids per backup.
 26. **`DataRestored` is event 120.** The owner confirms the number with 80 and 90 to 112.
 
-**Build order.** Numbering follows the stages. Stages 1 to 6 are built on `feature/local-debug-auth` (not committed).
-
-0. `feature/local-debug-auth`: the owner's review, the full gate (see In progress), commits split by feature, then the pull request. Run the real browser check again if the UI changes.
-1. One-time share links (OTL): built on `feature/one-time-share-links`, awaiting review and commit (see Done).
-2. `feature/user-lock`: built on `feature/enterprise-readiness` (see Done). Graph `revokeSignInSessions` is not built.
-3. `feature/audit-log`: built on `feature/enterprise-readiness` (see Done). The per-secret activity page reads the vault's `SecretAuditLog` table.
-4. `feature/admin-settings`: built on `feature/enterprise-readiness` (see Done). The guest policy reads the stored setting, and the old `ConfiguredGuestAccessPolicy` was removed.
-5. `feature/maui-app`: the .NET MAUI app on the shared UI.
+**Build order.** Every planned feature is merged. What remains before v1.0 is the verification on real Azure and Entra ID under Follow-ups, and an independent security audit.
 
 **Follow-ups.**
 
@@ -428,7 +422,6 @@ Final test run (2026-12-28): unit 5,039 passed and 3 skipped, AppHost 70, integr
   - Distributed token cache for the Web. The MSAL token cache is per process.
   - Shared rate limits. The vault and the other limiters are in memory, so the effective limit grows with the number of instances.
   - A readiness state on the Web that a probe can act on. The Web's `/health` reports `Degraded` for its API and key ring checks, and it never reports `Unhealthy`. The owner decides whether that is wanted (see the owner review list).
-  - A native MAUI `IClipboard`.
   - Distributed rate limiting for the vault and the other limiters (D14). Only the reveal limit is shared today.
   - Structured card fields (a card has only the generic fields today).
   - Clipboard behaviour in Firefox, Safari and unfocused windows (D18).
@@ -441,7 +434,6 @@ Final test run (2026-12-28): unit 5,039 passed and 3 skipped, AppHost 70, integr
   - Recipient-side history, if the owner decides it is needed (D11).
   - A future delete-user feature must also purge the bin of a deleted target. The purger scans only known users, so a deleted target's bin would be missed.
   - Email notices, if mail infrastructure exists (D12).
-- MAUI (`feature/maui-app`): add `SharpVault.Maui`, `SharpVault.Linux.slnf` (every project except Maui), a macOS or Windows CI job with the MAUI workload (D1), and MSAL sign-out in place of the web sign-out form.
 - E2E: add journeys as features land, and keep the whole E2E run under 5 minutes.
 
 **Local environment notes**

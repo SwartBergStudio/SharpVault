@@ -6,7 +6,7 @@ This document describes the server-side encryption core in `SharpVault.Infrastru
 
 ## Status
 
-Built and tested in `feature/encryption-core`:
+Built and tested:
 
 - AES-256-GCM envelope encryption, version 1, with purpose, item id and owner id bound as associated data.
 - The session API (`IEnvelopeEncryptor`, `IDataKeySession`), including `ReEncrypt`, `ReEncryptTo` and `RewrapDataKeyAsync`.
@@ -15,9 +15,10 @@ Built and tested in `feature/encryption-core`:
 
 Used by the vault (Stage 4), sharing (Stage 5) and transfers (Stage 6, which uses `ReEncryptTo`). Secrets are stored encrypted in the `Vaults` table, following the field table and the key decision below. The vault's own behaviour is in [VAULT.md](VAULT.md).
 
-Not built yet:
+The rewrap maintenance job runs in the API and calls `RewrapDataKeyAsync` (see [DEPLOYMENT.md](DEPLOYMENT.md#the-key-encryption-key-vault-data)).
 
-- The rewrap maintenance job exists. It runs in the API and calls `RewrapDataKeyAsync` (see [DEPLOYMENT.md](DEPLOYMENT.md#the-key-encryption-key-vault-data)).
+Not part of the server code:
+
 - No Key Vault or key provisioning. The Key Vault provider is code only and is tested with fakes.
 - No one-time link encryption on the server. That happens in the browser (see [One-time links](#one-time-links)).
 
