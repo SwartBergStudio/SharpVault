@@ -27,7 +27,6 @@ The Web and the API both derive the mode this way. AppHost forwards the `AzureAd
 
 - **SharpVault API:** exposes the scope `access_as_user` and defines the app roles `SharpVault.Admin` and `SharpVault.User`.
 - **SharpVault Web:** signs users in with OpenID Connect and calls the API with the `access_as_user` scope.
-- **SharpVault MAUI:** planned for `feature/maui-app`. It will use MSAL.NET with the system browser and the same scope. Not built.
 - Roles are assigned to users or groups under Enterprise applications. The steps are in `docs/ENTRA-SETUP.md`.
 
 ## API
@@ -36,7 +35,7 @@ The Web and the API both derive the mode this way. AppHost forwards the `AzureAd
 - Two policies are defined in `SharpVault.Api/Security/Policies.cs`. `Policies.User` requires the `SharpVault.User` or `SharpVault.Admin` role. `Policies.Admin` requires `SharpVault.Admin`. `Policies.User` is also the default and fallback policy, so an endpoint with no explicit policy needs at least the User role.
 - Both policies run `SharpVaultAccessHandler`, which checks the caller's row in the `Users` table. A locked user is refused on the next authorized request. The lock check has a short cache (`UserAccess:CacheTtl`).
 - Endpoints so far: `GET /api/me` requires `Policies.User`, and `GET /api/admin/users` requires `Policies.Admin`.
-- Access to an individual secret is decided in its handler, not in a policy. The vault features are not built yet.
+- Access to an individual secret is decided in its handler, not in a policy.
 - Local mode uses the same policies and the same access checks, behind a JwtBearer scheme that validates HS256 tokens.
 
 ## Current user

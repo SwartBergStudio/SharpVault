@@ -72,7 +72,7 @@ Work is only done when all of these are true:
 ## Tech stack
 
 - Clean Architecture: Domain, Application, Infrastructure, Api, Dtos (API contracts), UI.Shared (Razor Class Library),
-  Web (Blazor Web App), Maui (.NET MAUI Blazor Hybrid), AppHost and ServiceDefaults (Aspire).
+  Web (Blazor Web App), Backup (console tool), AppHost and ServiceDefaults (Aspire).
 - Lean domain models: domain methods are the exception, not the rule.
 - CQRS via SwartBerg.Mediator (namespace `Mediator`, MediatR-compatible interfaces).
   Each Request and its Handler live together in one file per feature.
@@ -82,7 +82,7 @@ Work is only done when all of these are true:
 - UI is Blazor and Razor only. No React, Vue or JavaScript frameworks. Blazor JS interop (`IJSRuntime.InvokeAsync`) is allowed
   for specific browser methods that .NET cannot call directly (for example `navigator.clipboard.writeText`, or Web Crypto for one-time links),
   wrapped behind a C# interface and kept to small, focused modules.
-  All UI lives in `SharpVault.UI.Shared` so Web and MAUI share it.
+  All UI lives in `SharpVault.UI.Shared`. The web app is the only client: there is no .NET MAUI, mobile or desktop app, and none is planned.
   The UI is built on MudBlazor 9.17.0, used only through the `Sv*` wrappers in `Components/Common`. Pages only route and compose, with no code beyond parameter wiring. Feature components live in `Components/{Feature}`.
   Every interactive element gets a stable `id` attribute for testing. Wrappers check their ids (lowercase kebab-case).
   Admin decisions in the UI read `IsAdmin` from `GET /api/me`. The API is the security boundary.
@@ -129,7 +129,7 @@ Work is only done when all of these are true:
 - `SharpVault.AppHost` (Aspire) runs everything, with Azurite as a persistent container
   (`WithDataVolume()` and `ContainerLifetime.Persistent`).
 - Unit tests with xUnit. Integration tests with WebApplicationFactory, Testcontainers.Azurite and AutoFixture.
-- Everything except `SharpVault.Maui` must build and pass `dotnet test` on Linux.
+- Everything must build and pass `dotnet test` on Linux.
 - In cloud sessions, check `dotnet --info` first and make sure the Docker daemon is running before integration tests.
 
 ## Progress

@@ -212,7 +212,7 @@ Earlier versions of the AppHost gave the volume a name that ended in a hash of t
 
 ## Run the tests
 
-The solution is `SharpVault.slnx`. Maui is not part of the Linux build (it is planned in `feature/maui-app`), so the whole solution builds and tests on Linux today. No test needs an Entra tenant: the tests sign tokens with locally generated keys.
+The solution is `SharpVault.slnx`. The whole solution builds and tests on Linux. No test needs an Entra tenant: the tests sign tokens with locally generated keys.
 
 ```bash
 dotnet build SharpVault.slnx

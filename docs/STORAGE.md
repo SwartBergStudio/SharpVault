@@ -67,7 +67,7 @@ Event names are stored as text in `AuditLog`. The numbers are kept with them. Re
 | `DataKeyRewrapIncomplete` | 112 | A pass ended, and some keys could not be read and still use an older version |
 | `DataRestored` | 120 | The backup tool's restore wrote its rows and marked the restore complete. One row for each completed restore, with the System actor and the backup id as target |
 
-The full list of events and numbers is in `AuditEventType`. What each area writes is in [AUDIT.md](AUDIT.md#what-is-logged).
+The full list of events and numbers is in `AuditEventType`.
 
 Table names must:
 

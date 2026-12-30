@@ -35,10 +35,6 @@ body:
       label: Platform
       options:
         - Blazor web
-        - .NET MAUI (Android)
-        - .NET MAUI (iOS)
-        - .NET MAUI (Windows)
-        - .NET MAUI (macOS)
         - API
     validations:
       required: true

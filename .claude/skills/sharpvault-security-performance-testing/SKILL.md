@@ -58,8 +58,8 @@ Build the callers once in `TestUsers` (and the local accounts in `LocalAccounts`
 - **No secrets in errors:** failed requests return `ProblemDetails` without stack traces, internal ids or secret data.
 - **Crypto:** round-trip; tampered ciphertext, nonce, tag or associated data fails; nonces never repeat across 100,000 encryptions; a secret encrypted for one owner can't be decrypted as another owner.
 - **Concurrency:** a stale ETag returns 409 and changes nothing.
-- **One-time links (planned):** a second open fails; an expired link fails; unknown, used and expired links return identical responses; the rate limit triggers; the server never stores or logs the fragment key.
-- **Transfers (planned):** the requester can't approve their own request; the source or target user can't approve; two parallel approvals produce one transfer; the target sees nothing before approval; a crash mid-transfer resumes without lost or duplicated secrets.
+- **One-time links:** a second open fails; an expired link fails; unknown, used and expired links return identical responses; the rate limit triggers; the server never stores or logs the fragment key.
+- **Transfers:** the requester can't approve their own request; the source or target user can't approve; two parallel approvals produce one transfer; the target sees nothing before approval; a crash mid-transfer resumes without lost or duplicated secrets.
 - **Locking:** a locked user's existing valid token is rejected on the next request.
 - **HTTP:** every response carries `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Strict-Transport-Security` (one year, includeSubDomains), `Permissions-Policy`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy` (same-origin). It also gets `Content-Security-Policy` except on the paths the policy exempts, and `Cache-Control: no-store` unless the route sets one (`SecurityHeadersMiddleware`, `SecurityHeadersTests`). No CORS policy is configured, so browsers block cross-origin reads. Add an allow-list when a cross-origin client exists.
 - **CSP:** the Web policy is the one built from `SecurityHeaderValues.WebContentSecurityPolicyFormat`. `Csp_OnEveryPage_MatchesTheConfiguredPolicy` checks it on the served pages, and `ForWeb_FontSrcScriptSrcImgSrcConnectSrc_RemainSelf` pins the other directives. `ThemeSourceScanTests` rejects `style` attributes, `<style>` elements, inline script, `on*` handlers on HTML elements, `javascript:` URLs and external origins in our markup. The only inline allowance is `'unsafe-inline'` in `style-src`, and it must not appear in any other directive. The browser check (planned E2E test `EveryVisitedPage_ProducesZeroCspViolationsAndNoPageErrors`) collects `securitypolicyviolation` events and console errors across the journeys. It is not built.
@@ -78,7 +78,7 @@ Build the callers once in `TestUsers` (and the local accounts in `LocalAccounts`
 
 ### Budgets
 
-Each plan states performance budgets for the work. These defaults apply to the vault features, which are not built yet. They are measured in integration tests against Azurite:
+Each plan states performance budgets for the work. These defaults apply to the vault features. They are measured in integration tests against Azurite:
 
 | Operation | Budget |
 |---|---|
@@ -126,4 +126,4 @@ dotnet test --filter "Category=Performance"
 dotnet run -c Release --project tests/SharpVault.Benchmarks
 ```
 
-CI runs all tests except Performance on every pull request, and Performance tests on pushes to `main`. E2E tests (`Category=E2E`) are planned, and the E2E project is not built yet. When it exists, CI's default step will exclude them and a separate job will run them.
+CI runs all tests except Performance on every pull request, and Performance tests on pushes to `main`. CI's default step excludes the E2E tests (`Category=E2E`), and a separate job runs them.

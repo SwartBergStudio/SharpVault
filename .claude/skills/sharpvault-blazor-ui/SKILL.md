@@ -1,13 +1,13 @@
 ---
 name: sharpvault-blazor-ui
-description: SharpVault UI conventions for Blazor and .NET MAUI Blazor Hybrid with a shared Razor Class Library. Use when building or changing any page, component, layout or theme in SharpVault.UI.Shared, SharpVault.Web or SharpVault.Maui. Use this instead of blazor-maui-frontend-design in this repository.
+description: SharpVault UI conventions for the Blazor web app with a shared Razor Class Library. Use when building or changing any page, component, layout or theme in SharpVault.UI.Shared or SharpVault.Web. Use this instead of blazor-maui-frontend-design in this repository.
 ---
 
 # SharpVault adaptations (these override the general guide below)
 
-The general Blazor and MAUI guide below is how we work. Where its examples conflict with this block or with the code, this block and the code win. The examples name components and a CSS-token palette that SharpVault does not use. SharpVault's palette is `Theming/SharpVaultTheme.cs`, and its wrappers are the `Sv*` components. In SharpVault, these differences apply:
+The general Blazor guide below is how we work. Where its examples conflict with this block or with the code, this block and the code win. The examples name components and a CSS-token palette that SharpVault does not use. SharpVault's palette is `Theming/SharpVaultTheme.cs`, and its wrappers are the `Sv*` components. In SharpVault, these differences apply:
 
-- **Projects:** shared UI lives in `SharpVault.UI.Shared` (a Razor Class Library). The web host is `SharpVault.Web`. The MAUI host (`SharpVault.Maui`) is planned for `feature/maui-app` and is not built.
+- **Projects:** shared UI lives in `SharpVault.UI.Shared` (a Razor Class Library). The web host is `SharpVault.Web`. It is the only host. There is no MAUI app, and none is planned.
 - **API contracts:** the UI references only `SharpVault.Dtos` for API types. It never references Application, Domain or Infrastructure. DTOs are not declared in the UI.
 - **MudBlazor 9.17.0** (pinned in `Directory.Packages.props`) is the component library. Only `SharpVault.UI.Shared` references it (`DirectoryPackages_MudBlazor_IsReferencedOnlyByUiShared`).
 - **Wrappers.** Pages and feature components use the `Sv*` wrappers in `Components/Common`: `SvButton`, `SvIconButton`, `SvAlert`, `SvDialog`, `SvTable` with `SvColumn`, `StatePanel`, `StatusChip`, `SecretField`, `EmptyState`, `LoadingSkeleton`, `BusyIndicator` and `SignInLink`. The test `Pages_DoNotUseWrappedMudComponentsDirectly` bans these Mud components outside `Components/Common` and `Components/Base`: MudButton, MudIconButton, MudTextField, MudSelect, MudDialog, MudTable, MudDataGrid, MudAlert, MudSnackbar, MudChip and MudProgress*. Other Mud components (MudText, MudPaper, MudDrawer, MudNavLink and others) are allowed by that test, and layout and pages use some of them today. Removing them is open work (see `docs/PROGRESS.md`). The target is no Mud component outside `Components/Common`, and nothing enforces that yet.
@@ -23,13 +23,13 @@ The general Blazor and MAUI guide below is how we work. Where its examples confl
 - **Static and interactive pages.** `App.razor` gives signed-in requests `InteractiveServer(prerender: false)`. Anonymous requests get static rendering, so no circuit exists before sign-in. Pages marked `[ExcludeFromInteractiveRouting]` are static: AccessDenied, Error, NotFound, SignedOut and SignInError in `Pages/`, and the local picker in the Web. Static pages use dark colours only. The five static files in `Pages/` may use only MudPaper, MudText and MudIcon (`StaticPages_UseOnlyAllowedMudComponents`). The picker also uses MudGrid and MudItem, and no test covers it.
 - **Content Security Policy.** The Web sends `style-src 'self' 'unsafe-inline'`, and that is the only inline allowance. MudBlazor 9.17.0 sets inline `style` attributes at runtime and has no nonce support, so hashes do not work. Narrower forms were tried and failed, with the measurements in `docs/THEME.md`. Scripts stay `'self'`, with no inline script and no `on*` attributes. `'unsafe-inline'` must not appear in any other directive.
 - **Idle lock.** After `IdleLock:Timeout` of inactivity (default 15 minutes, allowed 1 minute to 8 hours) the browser submits the sign-out form. The timeout is configuration only, with no UI.
-- **Secret values** are not built yet. When they are, they must appear only after an explicit reveal, and copying must use a clipboard service that clears the clipboard after a timeout. Platform services will sit behind interfaces in `SharpVault.UI.Shared`, with implementations in the Web and MAUI hosts.
+- **Secret values** appear only after an explicit reveal, and copying uses a clipboard service that clears the clipboard after a timeout. Browser services sit behind interfaces.
 - **Authorization in the UI** is a convenience only. The API is the security boundary, and every rule is enforced there.
 - **Code style:** follow the `sharpvault-coding-standards` skill. The comments in the examples below explain the guide only. Do not write them in real code.
 
 ---
 
-This skill guides creation of distinctive, production-grade frontend interfaces for the **.NET Blazor and MAUI Hybrid ecosystem**. All UI code is implemented as Razor components (.razor) with C# code-behind, designed for sharing between Blazor Web Apps and .NET MAUI Hybrid apps via a common Razor Class Library (RCL).
+This skill guides creation of distinctive, production-grade frontend interfaces for the **.NET Blazor ecosystem**. All UI code is implemented as Razor components (.razor) with C# code-behind, kept in a Razor Class Library (RCL).
 
 The user provides frontend requirements: a component, page, application, or interface to build. They may include context about the purpose, audience, or technical constraints.
 
@@ -39,7 +39,7 @@ The user provides frontend requirements: a component, page, application, or inte
 
 ## Solution Architecture
 
-Every project follows a **shared-UI architecture** with three layers:
+Every project follows a **shared-UI architecture** with two layers:
 
 ```
 Solution/
@@ -47,7 +47,7 @@ Solution/
 │   ├── Components/               # Reusable Razor components
 │   │   ├── Common/               # Buttons, Inputs, Cards, Modals, etc.
 │   │   └── Domain/               # Feature-specific composed components
-│   ├── Pages/                    # Full pages (shared between Blazor & MAUI)
+│   ├── Pages/                    # Full pages
 │   ├── Layouts/                  # Shared layouts
 │   ├── Services/                 # Interfaces & shared service implementations
 │   ├── Models/                   # ViewModels and shared state (no DTOs here; API types come from SharpVault.Dtos)
@@ -59,21 +59,16 @@ Solution/
 │   │       └── interop.js        # Minimal JS interop when absolutely needed
 │   └── _Imports.razor            # Shared @using statements
 │
-├── Solution.Web/                 # Blazor Web App (Server/WASM/Auto)
-│   ├── Program.cs                # DI registration, middleware
-│   ├── App.razor                 # Root component
-│   └── Pages/                    # Web-only pages (if any)
-│
-└── Solution.Maui/                # .NET MAUI Hybrid App
-    ├── MauiProgram.cs            # DI registration, MAUI config
-    ├── MainPage.xaml              # BlazorWebView host
-    └── Platforms/                 # Platform-specific code
+└── Solution.Web/                 # Blazor Web App (Server/WASM/Auto)
+    ├── Program.cs                # DI registration, middleware
+    ├── App.razor                 # Root component
+    └── Pages/                    # Web-only pages (if any)
 ```
 
 ### Key Principles
 
-1. **RCL-First**: Put EVERYTHING sharable in the Razor Class Library. Pages, components, services, models, styles — all in `Solution.Shared`. The Web and MAUI projects should be thin shells.
-2. **Platform Abstraction**: Define service interfaces in the RCL. Implement platform-specific versions (e.g., file access, notifications, native APIs) in the Web or MAUI projects and register via DI.
+1. **RCL-First**: Put EVERYTHING sharable in the Razor Class Library. Pages, components, services, models, styles — all in `Solution.Shared`. The Web project should be a thin shell.
+2. **Platform Abstraction**: Define service interfaces in the RCL. Implement platform-specific versions (e.g., file access, notifications) in the Web project and register via DI.
 3. **CSS Isolation + Global Theme**: Use Blazor CSS isolation (`.razor.css`) for component-scoped styles. Use a global `app.css` in the RCL's `wwwroot` for CSS custom properties (variables), typography, and theme definitions.
 4. **Minimal JS Interop**: Avoid JavaScript unless absolutely necessary (e.g., clipboard, scroll position, third-party charting libs). When needed, place interop scripts in the RCL's `wwwroot/js/` and call via `IJSRuntime`.
 
@@ -84,7 +79,7 @@ Solution/
 Before coding, understand the context and commit to a BOLD aesthetic direction:
 - **Purpose**: What problem does this interface solve? Who uses it?
 - **Tone**: Pick a strong aesthetic: brutally minimal, maximalist chaos, retro-futuristic, organic/natural, luxury/refined, playful/toy-like, editorial/magazine, brutalist/raw, art deco/geometric, soft/pastel, industrial/utilitarian, etc. Commit fully.
-- **Platform Awareness**: Will this run on mobile (MAUI), desktop (MAUI), or web (Blazor)? Design responsive layouts that feel native on each. Touch targets for mobile, keyboard shortcuts for desktop, etc.
+- **Platform Awareness**: The app runs in browsers on phones, tablets and desktops. Design responsive layouts for each. Touch targets for mobile, keyboard shortcuts for desktop, etc.
 - **Differentiation**: What makes this UNFORGETTABLE? What's the one thing someone will remember?
 
 **CRITICAL**: Choose a clear conceptual direction and execute it with precision. Bold maximalism and refined minimalism both work — the key is intentionality, not intensity.
@@ -94,14 +89,14 @@ Then implement working Razor components that are:
 - Visually striking and memorable
 - Cohesive with a clear aesthetic point-of-view
 - Meticulously refined in every detail
-- Properly structured for sharing between Blazor Web and MAUI Hybrid
+- Properly structured in the RCL
 
 ---
 
 ## Frontend Aesthetics Guidelines
 
 Focus on:
-- **Typography**: Choose fonts that are beautiful, unique, and interesting. Import via Google Fonts or bundle in the RCL's `wwwroot/fonts/`. Avoid generic fonts like Arial, Inter, Segoe UI. Pair a distinctive display font with a refined body font. Load fonts in the RCL so both Blazor and MAUI apps share them.
+- **Typography**: Choose fonts that are beautiful, unique, and interesting. Import via Google Fonts or bundle in the RCL's `wwwroot/fonts/`. Avoid generic fonts like Arial, Inter, Segoe UI. Pair a distinctive display font with a refined body font. Load fonts in the RCL.
 - **Color & Theme**: Commit to a cohesive aesthetic. Define ALL colors as CSS custom properties in the RCL's `app.css`. Support light/dark themes via `[data-theme="dark"]` or `@media (prefers-color-scheme: dark)`. Dominant colors with sharp accents outperform timid, evenly-distributed palettes.
 - **Motion & Transitions**: Use CSS animations and transitions for micro-interactions. For complex orchestration, use CSS `@keyframes` with `animation-delay` for staggered reveals. Leverage Blazor's `@ontransitionend` and `@onanimationend` for state coordination. For advanced scenarios, consider a lightweight CSS animation library loaded in the RCL.
 - **Spatial Composition**: Unexpected layouts. Asymmetry. Overlap. Diagonal flow. Grid-breaking elements. Use CSS Grid and Flexbox creatively. Generous negative space OR controlled density.
@@ -311,7 +306,7 @@ body {
 
 ## State Management Patterns
 
-Use these patterns in the shared RCL so state works identically in Blazor Web and MAUI Hybrid:
+Use these patterns in the shared RCL:
 
 ### Cascading State (Simple)
 
@@ -361,7 +356,7 @@ public class AppState
     private void NotifyStateChanged() => OnChange?.Invoke();
 }
 
-// Register as scoped in both Web and MAUI DI:
+// Register as scoped in the Web DI:
 // builder.Services.AddScoped<AppState>();
 ```
 
@@ -372,13 +367,12 @@ public class AppState
 public interface IDeviceService
 {
     bool IsMobile { get; }
-    string Platform { get; }   // "Web", "Android", "iOS", "Windows", "macOS"
+    string Platform { get; }   // "Web"
     Task<string?> PickFileAsync(string[] allowedTypes);
     Task ShareAsync(string title, string text, string? uri = null);
 }
 
 // Implement in Solution.Web with JS interop for browser APIs
-// Implement in Solution.Maui with native MAUI APIs (FilePicker, Share, etc.)
 ```
 
 ---
@@ -410,58 +404,11 @@ app.MapRazorComponents<App>()
 app.Run();
 ```
 
-### .NET MAUI Hybrid (Solution.Maui)
-
-```csharp
-// MauiProgram.cs
-public static class MauiProgram
-{
-    public static MauiApp CreateMauiApp()
-    {
-        var builder = MauiApp.CreateBuilder();
-        builder
-            .UseMauiApp<App>()
-            .ConfigureFonts(fonts =>
-            {
-                // Bundle the same fonts used in the RCL
-                fonts.AddFont("DMSans-Regular.ttf", "DMSans");
-                fonts.AddFont("PlayfairDisplay-Bold.ttf", "PlayfairDisplay");
-            });
-
-        builder.Services.AddMauiBlazorWebView();
-        #if DEBUG
-        builder.Services.AddBlazorWebViewDeveloperTools();
-        #endif
-
-        // Register shared services
-        builder.Services.AddScoped<AppState>();
-        builder.Services.AddScoped<IDeviceService, MauiDeviceService>();
-
-        return builder.Build();
-    }
-}
-```
-
-```xml
-<!-- MainPage.xaml -->
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="Solution.Maui.MainPage">
-    <BlazorWebView HostPage="wwwroot/index.html">
-        <BlazorWebView.RootComponents>
-            <RootComponent Selector="#app"
-                           ComponentType="{x:Type shared:Routes}"
-                           x:Name="rootComponent" />
-        </BlazorWebView.RootComponents>
-    </BlazorWebView>
-</ContentPage>
-```
-
 ---
 
-## Responsive Design for Dual Targets
+## Responsive Design
 
-Since the same Razor components run on web browsers (all sizes) AND in a MAUI WebView (phone, tablet, desktop), design responsively:
+The Razor components run in web browsers of all sizes, so design responsively:
 
 ```css
 /* In component .razor.css or global app.css */
@@ -590,13 +537,13 @@ public class JsInteropService : IAsyncDisposable
 When generating any frontend code for this user, always verify:
 
 - [ ] All UI is Razor components (.razor) with C# — NO React, Vue, or plain JS
-- [ ] Shared components/pages live in the RCL project, not in Web or MAUI projects
+- [ ] Shared components/pages live in the RCL project, not in the Web project
 - [ ] CSS custom properties define the theme in a global `app.css`
 - [ ] CSS isolation (`.razor.css`) is used for component-scoped styles
 - [ ] The aesthetic is distinctive and unique — not default Bootstrap/MudBlazor/generic
 - [ ] Platform-specific behavior uses DI interfaces, not `#if` preprocessor hacks
 - [ ] Responsive design covers mobile through desktop
-- [ ] Font choices are distinctive and loaded properly for both Web and MAUI
+- [ ] Font choices are distinctive and loaded properly
 - [ ] Animations use CSS transitions/keyframes (not JS)
 - [ ] Components use `[Parameter]`, `EventCallback`, `RenderFragment` correctly
 
