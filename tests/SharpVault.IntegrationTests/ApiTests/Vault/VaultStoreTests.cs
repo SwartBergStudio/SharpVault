@@ -709,13 +709,13 @@ public sealed class VaultStoreTests(ApiTestFactory factory) : BaseIntegrationTes
         Assert.DoesNotContain("BinaryLength", secretRow.Keys);
         Assert.DoesNotContain("BinaryLength", versionRow.Keys);
         Assert.Equal(
-            ["CreatedAt", "MetadataKeyVersion", "ModifiedAt", "NameEnvelope", "ParentKey", "PartitionKey", "RowKey", "Timestamp", "odata.etag"],
+            ["CreatedAt", "MetadataKeyVersion", "ModifiedAt", "NameEnvelope", "ParentKey", "PartitionKey", "RowKey", "Timestamp", "WriteId", "odata.etag"],
             folderRow.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(
-            ["CreatedAt", "DataKeyAlgorithm", "DataKeyId", "FolderKey", "MetadataKeyVersion", "ModifiedAt", "NameEnvelope", "PartitionKey", "Revision", "RowKey", "Timestamp", "Type", "UsernameEnvelope", "ValueEnvelope", "WrappedDataKey", "odata.etag"],
+            ["CreatedAt", "DataKeyAlgorithm", "DataKeyId", "FolderKey", "MetadataKeyVersion", "ModifiedAt", "NameEnvelope", "PartitionKey", "Revision", "RowKey", "Timestamp", "Type", "UsernameEnvelope", "ValueEnvelope", "WrappedDataKey", "WriteId", "odata.etag"],
             secretRow.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(
-            ["PartitionKey", "ReplacedAt", "Revision", "RowKey", "SecretId", "Timestamp", "ValueEnvelope", "odata.etag"],
+            ["PartitionKey", "ReplacedAt", "Revision", "RowKey", "SecretId", "Timestamp", "ValueEnvelope", "WriteId", "odata.etag"],
             versionRow.Keys.Order(StringComparer.Ordinal));
     }
 }

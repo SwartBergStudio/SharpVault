@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SharpVault.Application.Common.Diagnostics;
 using SharpVault.Application.Features.Transfers.Common;
 using SharpVault.Application.Features.Transfers.Job;
 
@@ -13,7 +14,8 @@ public sealed partial class TransferJobService(
     ITransferJobRunner runner,
     ITransferJobSignal signal,
     IOptions<TransferOptions> options,
-    ILogger<TransferJobService> logger) : BackgroundService
+    ILogger<TransferJobService> logger,
+    SharpVaultMetrics metrics) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -41,9 +43,11 @@ public sealed partial class TransferJobService(
         try
         {
             await runner.RunOnceAsync(cancellationToken);
+            metrics.JobRunCompleted(BackgroundJobNames.TransferJobs);
         }
         catch (Exception exception) when (!(exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
+            metrics.JobRunFailed(BackgroundJobNames.TransferJobs);
             LogRunFailed(logger, exception.GetType().Name);
         }
     }

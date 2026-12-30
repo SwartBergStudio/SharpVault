@@ -16,6 +16,9 @@ public static partial class ContinuationTokens
     private const string BinKeyPattern = @"^[fs]_[0-9a-f]{32}\z";
     private const string InboxKeyPattern = @"^[0-9a-f]{32}_[fs]_[0-9a-f]{32}\z";
     private const string SecretIdFormat = "N";
+    private const string AuditCursorPattern = @"^m([0-9]{6})(t[A-Za-z0-9_-]+)?\z";
+    private const string SecretAuditKeyPattern = @"^[0-9a-f]{32}_[0-9]{19}_[0-9a-f]{32}\z";
+    private const char AuditMonthPrefix = 'm';
 
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
@@ -44,6 +47,52 @@ public static partial class ContinuationTokens
 
     public static bool IsStorageToken(string? token) =>
         token is not null && TryGetStorageToken(token, out _);
+
+    public static string ForAuditCursor(AuditCursor cursor)
+    {
+        ArgumentNullException.ThrowIfNull(cursor);
+        var storagePart = cursor.StorageToken is null ? string.Empty : ForStorage(cursor.StorageToken);
+        return AuditMonthPrefix + cursor.Month + storagePart;
+    }
+
+    public static bool TryGetAuditCursor(string token, out AuditCursor cursor)
+    {
+        cursor = new AuditCursor(string.Empty, null);
+        var match = token.Length > MaxLength ? Match.Empty : AuditCursorRegex().Match(token);
+        if (!match.Success)
+        {
+            return false;
+        }
+
+        var month = match.Groups[1].Value;
+        if (!match.Groups[2].Success)
+        {
+            cursor = new AuditCursor(month, null);
+            return true;
+        }
+
+        if (!TryGetStorageToken(match.Groups[2].Value, out var storageToken))
+        {
+            return false;
+        }
+
+        cursor = new AuditCursor(month, storageToken);
+        return true;
+    }
+
+    public static string ForSecretAudit(string afterRowKey)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(afterRowKey);
+        return afterRowKey;
+    }
+
+    public static bool TryGetSecretAuditKey(string token, Guid secretId, out string key)
+    {
+        key = token;
+        return token.Length <= MaxLength
+            && SecretAuditKeyRegex().IsMatch(token)
+            && token.StartsWith(secretId.ToString(SecretIdFormat) + "_", StringComparison.Ordinal);
+    }
 
     public static bool TryGetSecretId(string token, out Guid secretId)
     {
@@ -92,6 +141,12 @@ public static partial class ContinuationTokens
 
     [GeneratedRegex(SecretIdPattern, RegexOptions.CultureInvariant)]
     private static partial Regex SecretIdRegex();
+
+    [GeneratedRegex(AuditCursorPattern, RegexOptions.CultureInvariant)]
+    private static partial Regex AuditCursorRegex();
+
+    [GeneratedRegex(SecretAuditKeyPattern, RegexOptions.CultureInvariant)]
+    private static partial Regex SecretAuditKeyRegex();
 
     [GeneratedRegex(InboxKeyPattern, RegexOptions.CultureInvariant)]
     private static partial Regex InboxKeyRegex();

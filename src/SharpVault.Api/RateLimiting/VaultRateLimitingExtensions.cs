@@ -27,6 +27,7 @@ public static class VaultRateLimitingExtensions
             .ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<VaultRateLimitOptions>, VaultRateLimitOptionsValidator>();
 
+        builder.Services.AddSingleton<RevealTurns>();
         builder.Services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -37,6 +38,8 @@ public static class VaultRateLimitingExtensions
             options.AddPolicy(RateLimitPolicies.DirectorySearch, context => PartitionFor(context, limits => limits.DirectorySearchesPerMinute));
             options.AddPolicy(RateLimitPolicies.AdminActions, context => PartitionFor(context, limits => limits.AdminActionsPerMinute));
             options.AddPolicy(RateLimitPolicies.OneTimeLinkOpen, OneTimeLinkOpenPartitionFor);
+            options.AddPolicy(RateLimitPolicies.AuditSearch, context => PartitionFor(context, limits => limits.AuditSearchesPerMinute));
+            options.AddPolicy(RateLimitPolicies.AuditExport, context => PartitionFor(context, limits => limits.AuditExportsPerMinute));
         });
         return builder;
     }

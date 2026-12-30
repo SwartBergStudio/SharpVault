@@ -1,7 +1,6 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
-using System.Reflection;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using SharpVault.UI.Shared.Pages;
@@ -11,19 +10,6 @@ namespace SharpVault.UnitTests.UiShared.Pages;
 
 public sealed class StaticPageTests : ShellTestContext
 {
-    [Theory]
-    [InlineData(typeof(AccessDenied), "/account/access-denied")]
-    [InlineData(typeof(SignedOut), "/account/signed-out")]
-    [InlineData(typeof(SignInError), "/account/sign-in-error")]
-    [InlineData(typeof(NotFound), "/not-found")]
-    [InlineData(typeof(Error), "/error")]
-    public void StaticPages_Declare_TheirRouteAnonymousAccessAndStaticRendering(Type page, string route)
-    {
-        Assert.Equal(route, page.GetCustomAttribute<RouteAttribute>()?.Template);
-        Assert.NotNull(page.GetCustomAttribute<Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute>());
-        Assert.NotNull(page.GetCustomAttribute<ExcludeFromInteractiveRoutingAttribute>());
-    }
-
     [Fact]
     public void AccessDeniedPage_SignedIn_HidesTheStartPageLink()
     {

@@ -1,7 +1,7 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
-using Mapster;
+using SharpVault.Application.Mapping;
 using SharpVault.Infrastructure.Users;
 
 namespace SharpVault.UnitTests.Support;
@@ -14,7 +14,7 @@ internal static class TypeAdapterRegistration
     {
         lock (Gate)
         {
-            TypeAdapterConfig.GlobalSettings.Scan(typeof(UserKeys).Assembly);
+            MappingConfig.EnsureRegistered(typeof(UserKeys).Assembly);
         }
     }
 }

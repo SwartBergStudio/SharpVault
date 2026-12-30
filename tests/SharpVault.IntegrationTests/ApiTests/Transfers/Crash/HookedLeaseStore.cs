@@ -19,6 +19,9 @@ public sealed class HookedLeaseStore : IMaintenanceLeaseStore
         set => Volatile.Write(ref _beforeNextAcquire, value);
     }
 
+    public Task<Versioned<MaintenanceLease>?> GetAsync(string name, CancellationToken cancellationToken) =>
+        Inner.GetAsync(name, cancellationToken);
+
     public async Task<Versioned<MaintenanceLease>?> TryAcquireAsync(string name, string holder, TimeSpan duration, CancellationToken cancellationToken)
     {
         var hook = Interlocked.Exchange(ref _beforeNextAcquire, null);

@@ -12,4 +12,7 @@ public static class UserColumns
     public const string LastSignInAt = "LastSignInAt";
     public const string IsAdmin = "IsAdmin";
     public const string RoleObservedAt = "RoleObservedAt";
+    public const string ScheduledLockId = "ScheduledLockId";
+    public const string ScheduledLockAt = "ScheduledLockAt";
+    public const string WriteId = "WriteId";
 }

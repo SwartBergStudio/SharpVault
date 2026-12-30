@@ -14,4 +14,8 @@ public sealed class UserSummaryDto
     public UserStatusDto Status { get; set; }
 
     public DateTimeOffset LastSignInAt { get; set; }
+
+    public Guid? ScheduledLockId { get; set; }
+
+    public DateTimeOffset? ScheduledLockAt { get; set; }
 }

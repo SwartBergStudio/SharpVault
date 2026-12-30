@@ -18,6 +18,8 @@ internal static class ApiClientHandlers
             .ConfigurePrimaryHttpMessageHandler(handlerFactory);
         services.AddHttpClient<IAdminUsersApiClient, AdminUsersApiClient>()
             .ConfigurePrimaryHttpMessageHandler(handlerFactory);
+        services.AddHttpClient<IAdminSettingsApiClient, AdminSettingsApiClient>()
+            .ConfigurePrimaryHttpMessageHandler(handlerFactory);
         services.AddHttpClient<IVaultSecretsApiClient, VaultSecretsApiClient>()
             .ConfigurePrimaryHttpMessageHandler(handlerFactory);
         services.AddHttpClient<ISecretHistoryApiClient, SecretHistoryApiClient>()
@@ -37,6 +39,10 @@ internal static class ApiClientHandlers
         services.AddHttpClient<ITransferNoticesApiClient, TransferNoticesApiClient>()
             .ConfigurePrimaryHttpMessageHandler(handlerFactory);
         services.AddHttpClient<IOneTimeLinksApiClient, OneTimeLinksApiClient>()
+            .ConfigurePrimaryHttpMessageHandler(handlerFactory);
+        services.AddHttpClient<IAuditApiClient, AuditApiClient>()
+            .ConfigurePrimaryHttpMessageHandler(handlerFactory);
+        services.AddHttpClient<ISecretActivityApiClient, SecretActivityApiClient>()
             .ConfigurePrimaryHttpMessageHandler(handlerFactory);
         services.AddHttpClient<IOneTimeLinkGatewayClient, OneTimeLinkGatewayClient>()
             .ConfigurePrimaryHttpMessageHandler(handlerFactory);

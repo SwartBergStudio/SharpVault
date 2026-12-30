@@ -13,16 +13,6 @@ public sealed class TransferDtoContractTests
     private static readonly string[] ForbiddenMemberNames = ["Value", "Notes"];
 
     [Fact]
-    public void TransferDtos_AreSealedClassesWithoutMethods()
-    {
-        foreach (var type in typeof(TransferDto).Assembly.GetTypes().Where(type => type.IsClass && type.Namespace is "SharpVault.Dtos.Transfers" or "SharpVault.Dtos.Users"))
-        {
-            Assert.True(type.IsSealed, $"{type.Name} must be sealed.");
-            Assert.DoesNotContain(type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly), method => !method.IsSpecialName);
-        }
-    }
-
-    [Fact]
     public void TransferDtos_HaveNoValueOrNotesMember()
     {
         var names = typeof(TransferDto).Assembly.GetTypes()

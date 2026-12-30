@@ -14,18 +14,18 @@ public sealed class VaultStorageMappingTests
     [
         "BinaryLength", "CreatedAt", "DataKeyAlgorithm", "DataKeyId", "DeletedAt", "DeletionBatchId", "ETag", "FolderKey",
         "MetadataKeyVersion", "ModifiedAt", "NameEnvelope", "NotesEnvelope", "PartitionKey", "Revision", "RowKey", "TagsEnvelope",
-        "Timestamp", "Type", "UrlEnvelope", "UsernameEnvelope", "ValueEnvelope", "WrappedDataKey",
+        "Timestamp", "Type", "UrlEnvelope", "UsernameEnvelope", "ValueEnvelope", "WrappedDataKey", "WriteId",
     ];
 
     private static readonly string[] FolderColumns =
     [
         "BinaryLength", "CreatedAt", "DeletedAt", "DeletionBatchId", "ETag", "MetadataKeyVersion", "ModifiedAt", "NameEnvelope",
-        "ParentKey", "PartitionKey", "RowKey", "Timestamp",
+        "ParentKey", "PartitionKey", "RowKey", "Timestamp", "WriteId",
     ];
 
     private static readonly string[] VersionColumns =
     [
-        "BinaryLength", "ETag", "PartitionKey", "ReplacedAt", "Revision", "RowKey", "SecretId", "Timestamp", "ValueEnvelope",
+        "BinaryLength", "ETag", "PartitionKey", "ReplacedAt", "Revision", "RowKey", "SecretId", "Timestamp", "ValueEnvelope", "WriteId",
     ];
 
     private static readonly string[] KeyRingColumns =

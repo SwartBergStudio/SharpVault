@@ -10,6 +10,7 @@ using SharpVault.Domain.Users;
 using SharpVault.Infrastructure.Storage;
 using SharpVault.Infrastructure.Users;
 using SharpVault.UnitTests.Support;
+using SharpVault.UnitTests.Support.Vault;
 
 namespace SharpVault.UnitTests.Infrastructure.Users;
 
@@ -23,6 +24,10 @@ public sealed class TableUserStoreTests
     {
         var service = Substitute.For<TableServiceClient>();
         service.GetTableClient(TableNames.Users).Returns(_table);
+        _table.AddEntityAsync(Arg.Any<UserTableEntity>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<Response>(new FakeAzureResponse(204, "W/\"datetime'2026-03-01T09%3A00%3A00.0000000Z'\"")));
+        _table.UpdateEntityAsync(Arg.Any<UserTableEntity>(), Arg.Any<ETag>(), Arg.Any<TableUpdateMode>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<Response>(new FakeAzureResponse(204, "W/\"datetime'2026-03-01T09%3A00%3A00.0000000Z'\"")));
         _store = new TableUserStore(service);
         TypeAdapterRegistration.EnsureInfrastructureMappings();
     }

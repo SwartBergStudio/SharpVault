@@ -3,10 +3,10 @@
 
 using Azure;
 using Azure.Data.Tables;
-using Mapster;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SharpVault.Application.Common.Models;
+using SharpVault.Application.Mapping;
 using SharpVault.Infrastructure.Storage;
 using SharpVault.Infrastructure.Vaults;
 using SharpVault.UnitTests.Support;
@@ -29,7 +29,7 @@ public sealed class TableVaultStoreSubmitInterruptionTests
         service.GetTableClient(TableNames.Vaults).Returns(_table);
         _store = new TableVaultStore(service, NullLogger<TableVaultStore>.Instance);
         TypeAdapterRegistration.EnsureInfrastructureMappings();
-        TypeAdapterConfig.GlobalSettings.Scan(typeof(VaultKeys).Assembly);
+        MappingConfig.EnsureRegistered(typeof(VaultKeys).Assembly);
     }
 
     private List<VaultChange> Changes() =>

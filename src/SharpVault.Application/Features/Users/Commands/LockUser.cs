@@ -6,12 +6,9 @@ using Mapster;
 using Mediator;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Application.Common.Models;
-using SharpVault.Application.Features.OneTimeLinks.Common;
-using SharpVault.Application.Features.Sharing.Common;
 using SharpVault.Application.Features.Users.Common;
 using SharpVault.Application.Features.Vault.Common;
 using SharpVault.Domain.Audit;
-using SharpVault.Domain.Sharing;
 using SharpVault.Domain.Users;
 using SharpVault.Dtos.Users;
 
@@ -40,11 +37,10 @@ public sealed class LockUserCommandHandler(
     AdminActorGuard guard,
     UserStatusWriter statuses,
     AdminAuditWriter audit,
-    VaultAuditWriter vaultAudit,
-    ShareGrantService shares,
+    LockConsequences consequences,
     IUserStore users,
     IRequestMetadata requestMetadata,
-    OneTimeLinkRevoker links) : IRequestHandler<LockUserCommand, Result<UserSummaryDto>>
+    TimeProvider timeProvider) : IRequestHandler<LockUserCommand, Result<UserSummaryDto>>
 {
     public async Task<Result<UserSummaryDto>> Handle(LockUserCommand request, CancellationToken cancellationToken)
     {
@@ -68,7 +64,7 @@ public sealed class LockUserCommandHandler(
 
         if (alreadyLocked && !IsRepeatDismissal(request, locked))
         {
-            await links.RevokeAllForCreatorAsync(request.UserId, actor.UserId, requestMetadata.IpAddress, cancellationToken);
+            await consequences.ApplyAsync(request.UserId, actor.UserId, request.Category, requestMetadata.IpAddress, cancellationToken);
             return locked;
         }
 
@@ -82,12 +78,8 @@ public sealed class LockUserCommandHandler(
             Reason: request.Reason.Trim(),
             IpAddress: requestMetadata.IpAddress));
 
-        await links.RevokeAllForCreatorAsync(request.UserId, actor.UserId, requestMetadata.IpAddress, cancellationToken);
-
-        if (request.Category == ReasonCategory.Dismissed)
-        {
-            await RevokeReceivedSharesAsync(request.UserId, cancellationToken);
-        }
+        using var following = new CancellationTokenSource(VaultLimits.LockConsequencesTimeout, timeProvider);
+        await consequences.ApplyAsync(request.UserId, actor.UserId, request.Category, requestMetadata.IpAddress, following.Token);
 
         return locked.IsSuccess ? locked : await SummaryAsync(request.UserId, cancellationToken);
     }
@@ -102,19 +94,4 @@ public sealed class LockUserCommandHandler(
             ? Result<UserSummaryDto>.NotFound()
             : Result<UserSummaryDto>.Success(stored.Value.Adapt<UserSummaryDto>());
     }
-
-    private async Task RevokeReceivedSharesAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        var outcome = await shares.RevokeAllReceivedAsync(userId, AuditRevokedAsync, cancellationToken);
-        if (!outcome.IsComplete)
-        {
-            throw new InvalidOperationException(UserAdminMessages.ReceivedSharesNotRevoked);
-        }
-    }
-
-    private Task AuditRevokedAsync(ShareGrant grant) => vaultAudit.WriteCommittedAsync(ToRevokedAudit(grant));
-
-    private static VaultAuditItem ToRevokedAudit(ShareGrant grant) => grant.ItemKind == ShareItemKind.Secret
-        ? new VaultAuditItem(AuditEventType.SecretShareRevoked, grant.OwnerId, grant.ItemId, grant.ItemId, grant.RecipientId)
-        : new VaultAuditItem(AuditEventType.FolderShareRevoked, grant.OwnerId, grant.ItemId, null, grant.RecipientId);
 }

@@ -69,6 +69,10 @@ public static class ApiRoutes
 
     public const string AdminUserUnlock = "/api/admin/users/{userId:guid}/unlock";
 
+    public const string AdminUserLockSchedule = "/api/admin/users/{userId:guid}/lock-schedule";
+
+    public const string AdminUserLockScheduleCancel = "/api/admin/users/{userId:guid}/lock-schedule/{scheduleId:guid}/cancel";
+
     public const string AdminUserCounts = "/api/admin/users/{userId:guid}/counts";
 
     public const string AdminTransferPreview = "/api/admin/transfers/preview";
@@ -104,4 +108,12 @@ public static class ApiRoutes
     public const string OneTimeLinkNotice = "/api/one-time-links/notices/{noticeId}";
 
     public const string OneTimeLinkOpen = "/api/one-time-links/{linkId:guid}/open";
+
+    public const string AdminAudit = "/api/admin/audit";
+
+    public const string AdminAuditExport = "/api/admin/audit/export";
+
+    public const string AdminSettings = "/api/admin/settings";
+
+    public const string VaultSecretActivity = "/api/vault/secrets/{secretId:guid}/activity";
 }

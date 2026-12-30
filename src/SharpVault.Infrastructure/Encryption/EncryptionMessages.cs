@@ -16,5 +16,6 @@ internal static class EncryptionMessages
     public const string DevelopmentKeyMaterialMissing = "The development key wrap provider needs Encryption:DevelopmentKeyMaterial with at least 32 characters.";
     public const string DevelopmentKeyMaterialNotAllowed = "Encryption:DevelopmentKeyMaterial must not be set outside the Development environment.";
     public const string KeyVaultKeyIdInvalid = "Encryption:KeyVaultKeyId must be an absolute https Key Vault key URI without a version, query string or user information.";
+    public const string KeyVaultRefreshIntervalInvalid = "Encryption:KeyVaultRefreshInterval must be between 5 minutes and 24 hours.";
     public const string KeyVaultReturnedUnexpectedKey = "Key Vault wrapped the data key with an unexpected key.";
 }

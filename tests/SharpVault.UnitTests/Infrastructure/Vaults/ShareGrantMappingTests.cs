@@ -14,7 +14,7 @@ public sealed class ShareGrantMappingTests
     private static readonly string[] GrantColumns =
     [
         "ETag", "GrantedAt", "GrantedByDisplayName", "GrantedById", "ItemId", "ItemKind", "ModifiedAt", "PartitionKey",
-        "Permission", "RecipientDisplayName", "RecipientEmail", "RecipientId", "RowKey", "Timestamp",
+        "Permission", "RecipientDisplayName", "RecipientEmail", "RecipientId", "RowKey", "Timestamp", "WriteId",
     ];
 
     private static readonly string[] InboxColumns =

@@ -25,6 +25,8 @@ internal static class EncryptionMessageText
 
     public const string KeyVaultKeyIdInvalid = "Encryption:KeyVaultKeyId must be an absolute https Key Vault key URI without a version, query string or user information.";
 
+    public const string KeyVaultRefreshIntervalInvalid = "Encryption:KeyVaultRefreshInterval must be between 5 minutes and 24 hours.";
+
     public const string KeyVaultReturnedUnexpectedKey = "Key Vault wrapped the data key with an unexpected key.";
 
     public const string SecretDecryption = "The encrypted value could not be decrypted.";

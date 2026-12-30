@@ -12,4 +12,6 @@ public sealed class EncryptionOptions
     public string? KeyVaultKeyId { get; set; }
 
     public string? DevelopmentKeyMaterial { get; set; }
+
+    public TimeSpan KeyVaultRefreshInterval { get; set; } = TimeSpan.FromHours(1);
 }

@@ -5,6 +5,7 @@ using FluentValidation;
 using Mediator;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Application.Common.Models;
+using SharpVault.Application.Features.Settings.Common;
 using SharpVault.Dtos.Users;
 
 namespace SharpVault.Application.Features.Users.Sessions;
@@ -31,16 +32,19 @@ public sealed class CheckSessionQueryValidator : AbstractValidator<CheckSessionQ
 public sealed class CheckSessionQueryHandler(
     ICurrentUser currentUser,
     ISessionRevocationLedger ledger,
+    ISettingsProvider settings,
     TimeProvider timeProvider) : IRequestHandler<CheckSessionQuery, Result<SessionStatusDto>>
 {
     public async Task<Result<SessionStatusDto>> Handle(CheckSessionQuery request, CancellationToken cancellationToken)
     {
+        var current = await settings.GetAsync(cancellationToken);
+        var idleLockTimeoutSeconds = SettingsDtoFactory.WholeSeconds(current.StoredIdleLockTimeout);
         if (request.ExpiresAt <= timeProvider.GetUtcNow())
         {
-            return Result<SessionStatusDto>.Success(new SessionStatusDto { IsActive = false });
+            return Result<SessionStatusDto>.Success(new SessionStatusDto { IsActive = false, IdleLockTimeoutSeconds = idleLockTimeoutSeconds });
         }
 
         var revoked = await ledger.IsRevokedAsync(currentUser.UserId, request.SessionId, request.ExpiresAt, cancellationToken);
-        return Result<SessionStatusDto>.Success(new SessionStatusDto { IsActive = !revoked });
+        return Result<SessionStatusDto>.Success(new SessionStatusDto { IsActive = !revoked, IdleLockTimeoutSeconds = idleLockTimeoutSeconds });
     }
 }

@@ -29,6 +29,13 @@ public sealed class KeyVaultCryptographyClientFactory(TokenCredential credential
         return _clients.Count < MaxCachedClients ? _clients.GetOrAdd(key, client) : client;
     }
 
+    public CryptographyClient CreateClient(Uri keyId)
+    {
+        ArgumentNullException.ThrowIfNull(keyId);
+
+        return new CryptographyClient(keyId, credential, options);
+    }
+
     public static CryptographyClientOptions CreateOptions()
     {
         var options = new CryptographyClientOptions();

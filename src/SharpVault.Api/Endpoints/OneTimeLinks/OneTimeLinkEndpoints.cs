@@ -41,7 +41,7 @@ public static class OneTimeLinkEndpoints
             .ProducesVaultProblems(itemRoute: false);
 
         group.MapPost(ApiRoutes.OneTimeLinkSecretSnapshot, RevealSnapshotAsync)
-            .RequireRateLimiting(RateLimitPolicies.Reveal)
+            .RequireRevealLimits()
             .WithName("OneTimeLinks_RevealSnapshot")
             .WithSummary("Read a secret so a link can be made from it.")
             .WithDescription("Returns the decrypted contents of a secret to its owner, or to a person with Manage permission, and writes an audit entry. Nothing is stored.")

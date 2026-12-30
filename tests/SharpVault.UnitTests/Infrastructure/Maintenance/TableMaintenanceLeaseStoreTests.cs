@@ -14,7 +14,7 @@ namespace SharpVault.UnitTests.Infrastructure.Maintenance;
 
 public sealed class TableMaintenanceLeaseStoreTests
 {
-    private const string Name = MaintenanceKeys.RecycleBinPurgeLease;
+    private const string Name = "recycle-bin-purge";
     private const string Holder = "instance-a";
     private const string Other = "instance-b";
     private const string ETagValue = "W/\"datetime'2026-03-01T09%3A00%3A00.0000000Z'\"";

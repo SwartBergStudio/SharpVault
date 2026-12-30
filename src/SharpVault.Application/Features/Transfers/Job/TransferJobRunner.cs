@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SharpVault.Application.Common.Diagnostics;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Application.Common.Models;
 using SharpVault.Application.Features.Transfers.Common;
@@ -21,6 +22,7 @@ public sealed partial class TransferJobRunner(
     TransferLifecyclePhase lifecycle,
     TimeProvider timeProvider,
     IOptions<TransferOptions> options,
+    SharpVaultMetrics metrics,
     ILogger<TransferJobRunner> logger) : ITransferJobRunner
 {
     public const string LeaseName = "transfer-jobs";
@@ -173,6 +175,7 @@ public sealed partial class TransferJobRunner(
         }
 
         var job = stored.Value;
+        metrics.TransferStepFailed(job.State);
         job.FailingSince ??= timeProvider.GetUtcNow();
         job.Attempts++;
         job.LastFailureKind = exception.GetType().Name;

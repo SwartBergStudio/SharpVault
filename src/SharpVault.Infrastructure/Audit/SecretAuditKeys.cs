@@ -7,6 +7,8 @@ namespace SharpVault.Infrastructure.Audit;
 
 public static class SecretAuditKeys
 {
+    private const char RangeEndMarker = '`';
+
     public static string PartitionKey(Guid ownerId) => ownerId.ToString("D", CultureInfo.InvariantCulture);
 
     public static string RowKey(Guid secretId, DateTimeOffset occurredAt, Guid id) =>
@@ -15,4 +17,8 @@ public static class SecretAuditKeys
         + (DateTime.MaxValue.Ticks - occurredAt.UtcTicks).ToString("D19", CultureInfo.InvariantCulture)
         + "_"
         + id.ToString("N", CultureInfo.InvariantCulture);
+
+    public static string RangeStart(Guid secretId) => secretId.ToString("N", CultureInfo.InvariantCulture) + "_";
+
+    public static string RangeEnd(Guid secretId) => secretId.ToString("N", CultureInfo.InvariantCulture) + RangeEndMarker;
 }

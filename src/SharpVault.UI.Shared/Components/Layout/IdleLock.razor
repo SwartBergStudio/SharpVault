@@ -1,15 +1,19 @@
 @using Microsoft.Extensions.Logging
 @implements IAsyncDisposable
 @inject IIdleMonitor Monitor
-@inject IOptions<IdleLockOptions> Options
+@inject IdleTimeoutState IdleTimeout
+@inject ICurrentUserAccessor CurrentUser
 @inject AuthenticationStateProvider AuthenticationState
 @inject ISessionActions SessionActions
 @inject ILogger<IdleLock> Logger
 
 @code {
     private readonly CancellationTokenSource _cts = new();
+    private string? _sessionTag;
     private bool _started;
     private bool _disposed;
+
+    protected override void OnInitialized() => IdleTimeout.Changed += RestartAfterTimeoutChangeAsync;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -24,9 +28,11 @@
             return;
         }
 
+        _sessionTag = state.User.FindFirst(SessionClaims.ExpiresAt)?.Value;
         try
         {
-            await Monitor.StartAsync(SessionActions.SignOutFormId, Options.Value.Timeout, state.User.FindFirst(SessionClaims.ExpiresAt)?.Value, _cts.Token);
+            await LoadStoredTimeoutsAsync();
+            await StartMonitorAsync();
             _started = true;
         }
         catch (Exception exception) when (exception is OperationCanceledException or JSDisconnectedException)
@@ -45,6 +51,44 @@
         }
     }
 
+    private async Task LoadStoredTimeoutsAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        try
+        {
+            await CurrentUser.GetAsync(_cts.Token);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Logger.LogWarning("The stored idle timeout could not be loaded ({ExceptionType})", exception.GetType().Name);
+        }
+    }
+
+    private Task StartMonitorAsync() =>
+        Monitor.StartAsync(SessionActions.SignOutFormId, IdleTimeout.Timeout, _sessionTag, _cts.Token);
+
+    private Task RestartAfterTimeoutChangeAsync() =>
+        _started && !_disposed ? InvokeAsync(RestartMonitorAsync) : Task.CompletedTask;
+
+    private async Task RestartMonitorAsync()
+    {
+        try
+        {
+            await StartMonitorAsync();
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+            Logger.LogWarning("The idle monitor could not restart");
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
@@ -53,6 +97,7 @@
         }
 
         _disposed = true;
+        IdleTimeout.Changed -= RestartAfterTimeoutChangeAsync;
         await _cts.CancelAsync();
         if (_started)
         {

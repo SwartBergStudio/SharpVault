@@ -19,6 +19,13 @@ public sealed class TableMaintenanceLeaseStore(TableServiceClient tableServiceCl
 
     private readonly TableClient _table = tableServiceClient.GetTableClient(TableNames.Maintenance);
 
+    public async Task<Versioned<MaintenanceLease>?> GetAsync(string name, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        return await ReadAsync(name, cancellationToken);
+    }
+
     public async Task<Versioned<MaintenanceLease>?> TryAcquireAsync(string name, string holder, TimeSpan duration, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -79,6 +86,13 @@ public sealed class TableMaintenanceLeaseStore(TableServiceClient tableServiceCl
         AfterUserId = lease.AfterUserId?.ToString(GuidFormat),
         RunStartedAt = lease.RunStartedAt,
         LastCompletedAt = lease.LastCompletedAt,
+        RunTarget = lease.RunTarget,
+        CompletedTarget = lease.CompletedTarget,
+        RetiredTargets = lease.RetiredTargets,
+        PassRewrapped = lease.PassRewrapped,
+        PassConflicts = lease.PassConflicts,
+        PassSkippedOwners = lease.PassSkippedOwners,
+        PassUnreadable = lease.PassUnreadable,
     };
 
     private static MaintenanceLease ToLease(MaintenanceLeaseTableEntity entity) => new()
@@ -90,6 +104,13 @@ public sealed class TableMaintenanceLeaseStore(TableServiceClient tableServiceCl
         AfterUserId = Guid.TryParseExact(entity.AfterUserId, GuidFormat, out var afterUserId) ? afterUserId : null,
         RunStartedAt = entity.RunStartedAt,
         LastCompletedAt = entity.LastCompletedAt,
+        RunTarget = entity.RunTarget,
+        CompletedTarget = entity.CompletedTarget,
+        RetiredTargets = entity.RetiredTargets,
+        PassRewrapped = entity.PassRewrapped,
+        PassConflicts = entity.PassConflicts,
+        PassSkippedOwners = entity.PassSkippedOwners,
+        PassUnreadable = entity.PassUnreadable,
     };
 
     private async Task<Versioned<MaintenanceLease>?> AddAsync(string name, string holder, DateTimeOffset expiresAt, CancellationToken cancellationToken)

@@ -40,4 +40,6 @@ public static class SvIcons
     public const string Transfer = MudBlazor.Icons.Material.Filled.SwapHoriz;
     public const string Unlock = MudBlazor.Icons.Material.Filled.LockOpen;
     public const string Link = MudBlazor.Icons.Material.Filled.Link;
+    public const string Download = MudBlazor.Icons.Material.Filled.FileDownload;
+    public const string Settings = MudBlazor.Icons.Material.Filled.Settings;
 }

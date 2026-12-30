@@ -1,10 +1,12 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
+using SharpVault.Application.Common.Diagnostics;
 using System.Collections.Concurrent;
 using System.Diagnostics.Tracing;
 using Azure;
 using Azure.Core.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using SharpVault.Application.Common.Exceptions;
 using SharpVault.Domain.Encryption;
 using SharpVault.Infrastructure.Encryption;
@@ -331,7 +333,7 @@ public sealed class KeyVaultSdkPipelineTests : IDisposable
     private static byte[] NewDataKey() => System.Security.Cryptography.RandomNumberGenerator.GetBytes(EnvelopeFormat.DataKeySize);
 
     private static KeyVaultKeyWrapProvider CreateProvider(KeyVaultCryptographyClientFactory factory) =>
-        new(factory, TestEncryptionOptions.KeyVault(FakeKeyVault.VersionlessKeyId));
+        new(factory, TestEncryptionOptions.KeyVault(FakeKeyVault.VersionlessKeyId), TimeProvider.System, new KeyVaultHealthState(), new SharpVaultMetrics(new TestMeterFactory()), NullLogger<KeyVaultKeyWrapProvider>.Instance);
 
     private EnvelopeEncryptor CreateEncryptor(KeyVaultCryptographyClientFactory factory) =>
         new(CreateProvider(factory), _logger);

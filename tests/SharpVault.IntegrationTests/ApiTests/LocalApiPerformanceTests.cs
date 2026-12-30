@@ -118,6 +118,6 @@ public sealed class LocalApiPerformanceTests(LocalApiTestFactory api, LocalWebTe
         public bool InteractiveSignInAvailable => false;
 
         public Task<ApiAccessToken> GetAccessTokenAsync(ClaimsPrincipal principal, CancellationToken cancellationToken) =>
-            Task.FromResult(ApiAccessToken.NoToken);
+            Task.FromResult(new ApiAccessToken(ApiAccessTokenKind.None, null));
     }
 }

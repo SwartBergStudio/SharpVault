@@ -6,4 +6,6 @@ namespace SharpVault.Dtos.Users;
 public sealed class SessionStatusDto
 {
     public bool IsActive { get; set; }
+
+    public int? IdleLockTimeoutSeconds { get; set; }
 }

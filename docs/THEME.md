@@ -204,10 +204,9 @@ The idle lock runs a small JavaScript module (`wwwroot/js/idle-monitor.js`). Whe
 
 | Test class | What it checks |
 |---|---|
-| `ThemeSourceScanTests` | The CSP and Razor source rules above (no inline script or style, no external origins, no resource hints), the disconnected-state rule that hides sensitive values, and the print rule that hides revealed values |
+| `ThemeSourceScanTests` | Secret protection only: secret inputs switch off spellcheck, autocorrect and autocapitalize, and the stylesheet hides sensitive values when disconnected and revealed values in print |
 | `ThemeMarkupTests` | Rendered markup of the theme (security-relevant markup only) |
 | `ComponentIdsTests` | Id rules |
-| `ComponentSourceRulesTests` | Source rules: no direct icon names, and the page and layout rules that remain |
 | `IdleMonitorScriptTests`, `ReconnectModalScriptTests` | `idle-monitor.js` and the reconnect script, run under node with a harness |
 | Component tests in `UiShared/Components/` | One test class per wrapper: forwarding, encoding and behaviour, rendered with bUnit and `MudTestContext`. Appearance is not asserted |
 | Layout and page tests in `UiShared/Layout/` and `UiShared/Pages/` | `ShellTestContext` renders the shell and pages |

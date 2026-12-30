@@ -74,6 +74,17 @@ public sealed class TransferPreflightPhase(
         await cursor.SaveAsync(cancellationToken);
     }
 
+    public async Task<bool> GateHoldsAsync(TransferJobCursor cursor, bool checkFolderLimit, CancellationToken cancellationToken)
+    {
+        if (await gate.CheckAsync(cursor.Job, checkFolderLimit, cancellationToken) is not { } reason)
+        {
+            return true;
+        }
+
+        await BlockAsync(cursor, reason, cancellationToken);
+        return false;
+    }
+
     public async Task BlockAsync(TransferJobCursor cursor, TransferBlockReason reason, CancellationToken cancellationToken)
     {
         var job = cursor.Job;
@@ -84,9 +95,12 @@ public sealed class TransferPreflightPhase(
 
         job.State = TransferState.Blocked;
         job.BlockReason = reason;
-        job.NextAttemptAt = timeProvider.GetUtcNow() + TransferLimits.BlockedRetryDelay;
+        job.NextAttemptAt = timeProvider.GetUtcNow() + RetryDelay(reason);
         await cursor.SaveAsync(cancellationToken);
     }
+
+    private static TimeSpan RetryDelay(TransferBlockReason reason) =>
+        reason == TransferBlockReason.SourceLockPending ? TransferLimits.LockPendingRetryDelay : TransferLimits.BlockedRetryDelay;
 
     private async Task<TransferBlockReason?> UnreadableKeyReasonAsync(TransferJob job, CancellationToken cancellationToken)
     {

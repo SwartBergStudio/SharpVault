@@ -49,7 +49,7 @@ public sealed class HealthEndpointTests(ApiTestFactory factory) : BaseIntegratio
     }
 
     [Fact]
-    public async Task HealthEndpoint_StorageCall_IsServicePropertiesRequestNotEntityQuery()
+    public async Task HealthEndpoint_StorageCall_IsOneGetNotEntityQuery()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var isolated = CreateIsolatedFactory();
@@ -302,7 +302,11 @@ public sealed class HealthEndpointTests(ApiTestFactory factory) : BaseIntegratio
             builder.UseSetting(
                 "ConnectionStrings:tables",
                 "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=c2VjcmV0LWtleS1mb3ItdGVzdA==;TableEndpoint=http://127.0.0.1:1/devstoreaccount1;");
-            builder.ConfigureTestServices(services => services.AddSingleton(new TableStorageTableSet([])));
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(new TableStorageTableSet([]));
+                services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(RestoreMarkerStartupCheck)));
+            });
         });
         using var client = broken.CreateClient();
 

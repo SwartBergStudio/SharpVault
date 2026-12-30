@@ -32,6 +32,19 @@ public sealed class AdminUsersApiClient(
         return PostAsync<LockUserRequestDto, UserSummaryDto>(ApiRoutes.AdminUserUnlock.Bind("userId", userId), request, null, cancellationToken);
     }
 
+    public Task<ApiResponse<UserSummaryDto>> ScheduleLockAsync(Guid userId, ScheduleLockRequestDto request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return PostAsync<ScheduleLockRequestDto, UserSummaryDto>(ApiRoutes.AdminUserLockSchedule.Bind("userId", userId), request, null, cancellationToken);
+    }
+
+    public Task<ApiResponse<UserSummaryDto>> CancelScheduledLockAsync(Guid userId, Guid scheduleId, LockUserRequestDto request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var route = ApiRoutes.AdminUserLockScheduleCancel.Bind("userId", userId).Bind("scheduleId", scheduleId);
+        return PostAsync<LockUserRequestDto, UserSummaryDto>(route, request, null, cancellationToken);
+    }
+
     public Task<ApiResponse<UserCountsDto>> GetCountsAsync(Guid userId, CancellationToken cancellationToken) =>
         GetAsync<UserCountsDto>(ApiRoutes.AdminUserCounts.Bind("userId", userId), cancellationToken);
 

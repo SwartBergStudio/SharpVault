@@ -101,6 +101,8 @@ internal sealed class FakeKeyVault : IKeyVaultCryptographyClientFactory, IDispos
         return new FakeCryptographyClient(this, version);
     }
 
+    public CryptographyClient CreateClient(Uri keyId) => GetClient(keyId);
+
     public void Dispose()
     {
         lock (_lock)

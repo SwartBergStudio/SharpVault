@@ -76,7 +76,7 @@ public sealed class OneTimeLinkOpenGatewayMatrixTests(ApiTestFactory factory) : 
     {
         using var host = Factory.WithWebHostBuilder(builder => builder.UseSetting("WebGateway:Key", string.Empty));
 
-        var error = Assert.Throws<OptionsValidationException>(() => host.CreateClient());
+        var error = Assert.Throws<OptionsValidationException>(() => host.StartExpectingRefusal());
 
         Assert.Contains("WebGateway:Key", error.Message, StringComparison.Ordinal);
     }

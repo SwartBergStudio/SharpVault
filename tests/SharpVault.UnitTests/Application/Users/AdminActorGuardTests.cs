@@ -21,7 +21,7 @@ public sealed class AdminActorGuardTests
     {
         _currentUser.UserId.Returns(_userId);
         _currentUser.IsAdmin.Returns(true);
-        _guard = new AdminActorGuard(_currentUser, _store);
+        _guard = new AdminActorGuard(_currentUser, _store, TimeProvider.System);
     }
 
     [Fact]

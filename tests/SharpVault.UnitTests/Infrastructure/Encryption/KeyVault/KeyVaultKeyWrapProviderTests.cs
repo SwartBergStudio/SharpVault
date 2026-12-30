@@ -1,7 +1,9 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
+using SharpVault.Application.Common.Diagnostics;
 using Azure;
+using Microsoft.Extensions.Logging.Abstractions;
 using SharpVault.Application.Common.Encryption;
 using SharpVault.Application.Common.Exceptions;
 using SharpVault.Domain.Encryption;
@@ -74,7 +76,12 @@ public sealed class KeyVaultKeyWrapProviderTests : IDisposable
     [InlineData("   ")]
     public void Constructor_InvalidConfiguredKeyId_Throws(string keyId)
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => new KeyVaultKeyWrapProvider(_vault, TestEncryptionOptions.KeyVault(keyId)));
+        var exception = Assert.Throws<InvalidOperationException>(() => new KeyVaultKeyWrapProvider(
+            _vault,
+            TestEncryptionOptions.KeyVault(keyId),
+            TimeProvider.System,
+            new KeyVaultHealthState(), new SharpVaultMetrics(new TestMeterFactory()),
+            NullLogger<KeyVaultKeyWrapProvider>.Instance));
 
         Assert.Equal(EncryptionMessageText.KeyVaultKeyIdInvalid, exception.Message);
         Assert.Equal(0, _vault.WrapCount + _vault.UnwrapCount);
@@ -580,7 +587,7 @@ public sealed class KeyVaultKeyWrapProviderTests : IDisposable
     }
 
     private KeyVaultKeyWrapProvider CreateProvider() =>
-        new(_vault, TestEncryptionOptions.KeyVault(FakeKeyVault.VersionlessKeyId));
+        new(_vault, TestEncryptionOptions.KeyVault(FakeKeyVault.VersionlessKeyId), TimeProvider.System, new KeyVaultHealthState(), new SharpVaultMetrics(new TestMeterFactory()), NullLogger<KeyVaultKeyWrapProvider>.Instance);
 
     private EnvelopeEncryptor CreateEncryptor() => new(CreateProvider(), _logger);
 }

@@ -3,6 +3,7 @@
 
 using System.Net;
 using SharpVault.Authentication.Mode;
+using SharpVault.ServiceDefaults.Hosting;
 
 namespace SharpVault.Web.Security;
 
@@ -21,7 +22,11 @@ public static class LocalSignInGuard
         "X-Real-IP",
     ];
 
-    private const string ForwardedHeadersEnabledKey = "FORWARDEDHEADERS_ENABLED";
+    private static readonly string[] ForwardingSettingKeys =
+    [
+        ProductionHostingGuard.ForwardedHeadersFlagKey,
+        ProductionHostingGuard.ForwardedHeadersEnabledKey,
+    ];
 
     private static readonly string[] LoopbackHosts = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -44,7 +49,7 @@ public static class LocalSignInGuard
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
-        return bool.TryParse(configuration[ForwardedHeadersEnabledKey], out var enabled) && enabled;
+        return ForwardingSettingKeys.Any(key => bool.TryParse(configuration[key], out var enabled) && enabled);
     }
 
     public static bool HasForwardedHeaders(IHeaderDictionary headers)

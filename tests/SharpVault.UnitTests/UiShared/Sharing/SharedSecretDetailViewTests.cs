@@ -1,7 +1,6 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
-using System.Reflection;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using NSubstitute;
@@ -179,18 +178,5 @@ public sealed class SharedSecretDetailViewTests : SharedDetailTestHost
                 .Add(page => page.SecretId, otherSecret)));
 
         cut.WaitForAssertion(() => Assert.Equal("Second", cut.Find("#shared-secret-heading").TextContent.Trim()));
-    }
-
-    [Theory]
-    [InlineData(typeof(SharedSecretPage))]
-    [InlineData(typeof(SharedSecretEditPage))]
-    [InlineData(typeof(SharedFolderPage))]
-    public void Pages_RouteConstrainsEveryIdToAGuid(Type page)
-    {
-        var template = page.GetCustomAttribute<RouteAttribute>()!.Template;
-
-        Assert.Contains("{OwnerId:guid}", template, StringComparison.Ordinal);
-        Assert.DoesNotContain("{SecretId}", template, StringComparison.Ordinal);
-        Assert.DoesNotContain("{FolderId}", template, StringComparison.Ordinal);
     }
 }

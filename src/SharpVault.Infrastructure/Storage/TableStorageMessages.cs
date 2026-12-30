@@ -16,4 +16,6 @@ internal static class TableStorageMessages
     public const string ReservedTableName = "The table name 'tables' is reserved by Azure Table Storage.";
 
     public const string DuplicateTableName = "Table names must be unique, ignoring case.";
+
+    public const string RestoreIncomplete = "A restore did not finish in this storage, so the API will not start. Run the backup tool restore command again with the same backup folder, then start the API.";
 }

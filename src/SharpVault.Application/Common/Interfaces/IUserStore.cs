@@ -17,4 +17,10 @@ public interface IUserStore
     Task<UserListPage> ListAsync(int pageSize, Guid? afterUserId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<User>> ListAdminsAsync(int limit, CancellationToken cancellationToken);
+
+    Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyDictionary<Guid, string>> ListDisplayNamesAsync(int maxPages, CancellationToken cancellationToken);
 }

@@ -10,6 +10,7 @@ using SharpVault.UI.Shared.Layout;
 using SharpVault.UI.Shared.Pages;
 using SharpVault.UI.Shared.Services;
 using SharpVault.UI.Shared.Services.Clients;
+using SharpVault.UI.Shared.Services.Clipboard;
 using SharpVault.UI.Shared.Services.Idle;
 using SharpVault.UI.Shared.Services.Users;
 using SharpVault.UnitTests.Support.Theme;
@@ -29,6 +30,8 @@ public sealed class CurrentUserSharingTests : MudTestContext
         Services.AddSingleton(Substitute.For<IIdleMonitor>());
         Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new IdleLockOptions()));
         Services.AddScoped<ICurrentUserAccessor, CurrentUserAccessor>();
+        Services.AddScoped<IdleTimeoutState>();
+        Services.AddScoped(_ => VaultUiSettings.Default);
         SetRendererInfo(new RendererInfo("Server", true));
         Authorization.SetAuthorized(Name);
     }

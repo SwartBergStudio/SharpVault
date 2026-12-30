@@ -45,7 +45,9 @@ public sealed partial class TransferRequestForm
     [Inject]
     private NavigationManager Navigator { get; set; } = default!;
 
-    private bool SourceNeedsLock => TransferFormInput.RequiresLockedSource(_input.Category) && _preview is { SourceStatus: UserStatusDto.Active };
+    private bool SourceNeedsLock => TransferFormInput.RequiresLockedSource(_input.Category) && _preview is { SourceStatus: UserStatusDto.Active, SourceScheduledLockAt: null };
+
+    private DateTimeOffset? SourceScheduledAt => TransferFormInput.RequiresLockedSource(_input.Category) ? _preview?.SourceScheduledLockAt : null;
 
     private string SourceValue => _input.SourceUserId?.ToString("D") ?? PlaceholderValue;
 
@@ -212,7 +214,7 @@ public sealed partial class TransferRequestForm
 
     private void CancelLock() => _lockOpen = false;
 
-    private Task ConfirmLockAsync(LockUserRequestDto request)
+    private Task ConfirmLockAsync(LockDialogResult result)
     {
         var source = _input.SourceUserId;
         if (source is null)
@@ -221,7 +223,7 @@ public sealed partial class TransferRequestForm
         }
 
         return RunApiCommandAsync(
-            token => UsersClient.LockAsync(source.Value, request, token),
+            token => UsersClient.LockOrScheduleAsync(source.Value, result, token),
             response => ApplyLockAsync(response, source.Value),
             ShowLockFailed);
     }
@@ -236,7 +238,7 @@ public sealed partial class TransferRequestForm
         }
 
         ReplaceUser(response.Value);
-        _status.Show(UserDirectoryTable.LockedText, AlertKind.Success);
+        _status.Show(response.Value.ScheduledLockAt is null ? UserDirectoryTable.LockedText : UserDirectoryTable.LockScheduledText, AlertKind.Success);
         ApplyPreview(await Transfers.PreviewAsync(source, Cts.Token));
     }
 

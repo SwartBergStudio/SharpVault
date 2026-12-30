@@ -9,5 +9,7 @@ internal static class WebLimits
 
     public static readonly TimeSpan SharedRevokeTimeout = TimeSpan.FromSeconds(3);
 
+    public static readonly TimeSpan SharedRevokeRetryTimeout = TimeSpan.FromSeconds(10);
+
     public static readonly TimeSpan CircuitOpenCheckTimeout = TimeSpan.FromSeconds(3);
 }

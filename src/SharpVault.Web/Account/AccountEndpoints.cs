@@ -126,8 +126,9 @@ public static class AccountEndpoints
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
         limit.CancelAfter(WebLimits.SharedRevokeTimeout);
-        await context.RequestServices.GetRequiredService<ISharedSessionClient>()
-            .RevokeAsync(context.User, limit.Token);
+        var shared = context.RequestServices.GetRequiredService<ISharedSessionClient>();
+        await context.RequestServices.GetRequiredService<PendingSharedRevocations>()
+            .RevokeOrQueueAsync(shared, context.User, limit.Token);
     }
 
     private static async Task<IFormCollection?> ReadValidatedFormAsync(HttpContext context, IAntiforgery antiforgery)

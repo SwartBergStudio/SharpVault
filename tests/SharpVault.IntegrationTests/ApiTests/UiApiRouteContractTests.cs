@@ -135,6 +135,31 @@ public sealed partial class UiApiRouteContractTests(ApiTestFactory factory)
         Assert.Equal(20, vaultClients.Sum(client => calls.Count(call => call.File == client.File)));
     }
 
+    [Fact]
+    [Trait("Category", "Security")]
+    public void ClientCalls_IncludeAuditClientRoutesAndVerbs()
+    {
+        var calls = ClientCalls();
+
+        Assert.Contains(calls, call => call.File == "AuditApiClient.cs" && call.Route == "AdminAudit" && call.Verb == "GET");
+        Assert.Contains(calls, call => call.File == "AuditApiClient.cs" && call.Route == "AdminAuditExport" && call.Verb == "POST");
+    }
+
+    [Fact]
+    [Trait("Category", "Security")]
+    public void SecretActivityClient_BindsItsRouteAndUsesGet()
+    {
+        var text = File.ReadAllText(Path.Combine(LocateRepositoryRoot(), "src", "SharpVault.UI.Shared", "Services", "Clients", "SecretActivityApiClient.cs"));
+        var path = Normalise((string)RouteConstants().Single(constant => constant.Name == "VaultSecretActivity").GetRawConstantValue()!);
+
+        Assert.Contains("ApiRoutes.VaultSecretActivity.Bind(", text, StringComparison.Ordinal);
+        Assert.Contains("GetAsync<SecretActivityPageDto>(", text, StringComparison.Ordinal);
+        Assert.Contains(
+            MappedRoutes(),
+            endpoint => string.Equals(Normalise(endpoint.RoutePattern.RawText), path, StringComparison.OrdinalIgnoreCase)
+                && (endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("GET", StringComparer.OrdinalIgnoreCase) ?? false));
+    }
+
     private static IEnumerable<string> RequiredQueryParameters(MethodInfo handler, RoutePattern pattern)
     {
         var routeParameters = pattern.Parameters.Select(parameter => parameter.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -232,7 +257,7 @@ public sealed partial class UiApiRouteContractTests(ApiTestFactory factory)
         throw new InvalidOperationException("The repository root could not be located.");
     }
 
-    [GeneratedRegex(@"(?<verb>GetAsync|PostAsync|PutAsync|DeleteAsync|GetFromJsonAsync|PostAsJsonAsync|PutAsJsonAsync)\s*(?:<[^>]*>)?\s*\(\s*ApiRoutes\.(?<route>\w+)")]
+    [GeneratedRegex(@"(?<verb>GetAsync|PostAsync|PutAsync|DeleteAsync|GetFromJsonAsync|PostAsJsonAsync|PutAsJsonAsync)\s*(?:<[^>]*>)?\s*\(\s*(?:\$""\{)?ApiRoutes\.(?<route>\w+)")]
     private static partial Regex HelperCall();
 
     [GeneratedRegex(@"new\s+HttpRequestMessage\s*\(\s*HttpMethod\.(?<verb>\w+)\s*,\s*ApiRoutes\.(?<route>\w+)")]

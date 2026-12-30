@@ -12,6 +12,8 @@ using SharpVault.Infrastructure.Encryption;
 using SharpVault.Infrastructure.Encryption.Development;
 using SharpVault.Infrastructure.Encryption.KeyVault;
 using SharpVault.Infrastructure.Storage;
+using SharpVault.Application.Common.Diagnostics;
+using SharpVault.UnitTests.Support;
 using SharpVault.UnitTests.Support.Encryption;
 
 namespace SharpVault.UnitTests.Infrastructure.Encryption;
@@ -48,6 +50,8 @@ public sealed class EncryptionRegistrationTests
         var builder = CreateBuilder("Production", ("Encryption:KeyVaultKeyId", ValidKeyId));
 
         builder.AddEncryption();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton(new SharpVaultMetrics(new TestMeterFactory()));
         using var provider = builder.Services.BuildServiceProvider();
         var wrapProvider = provider.GetRequiredService<IKeyWrapProvider>();
 

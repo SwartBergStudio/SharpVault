@@ -14,6 +14,8 @@ using SharpVault.UI.Shared.Layout;
 using SharpVault.UI.Shared.Pages;
 using SharpVault.UI.Shared.Services.Auth;
 using SharpVault.UI.Shared.Services.Clients;
+using SharpVault.UI.Shared.Services.Clipboard;
+using SharpVault.UI.Shared.Services.Idle;
 using SharpVault.UI.Shared.Services.Users;
 using SharpVault.UnitTests.Support;
 using SharpVault.UnitTests.Support.Theme;
@@ -58,9 +60,14 @@ public sealed partial class RenderTimeSecurityTests : ShellTestContext
             sp.GetRequiredService<AuthenticationStateProvider>(),
             session,
             sp.GetRequiredService<ILogger<AdminUsersApiClient>>()));
+        Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new IdleLockOptions()));
+        Services.AddScoped<IdleTimeoutState>();
+        Services.AddScoped(_ => VaultUiSettings.Default);
         Services.AddScoped<ICurrentUserAccessor>(sp => new CurrentUserAccessor(
             sp.GetRequiredService<IMeApiClient>(),
-            sp.GetRequiredService<AuthenticationStateProvider>()));
+            sp.GetRequiredService<AuthenticationStateProvider>(),
+            sp.GetRequiredService<IdleTimeoutState>(),
+            sp.GetRequiredService<VaultUiSettings>()));
         Authorization.SetAuthorized(UserName);
         SetRendererInfo(new RendererInfo("Server", true));
     }

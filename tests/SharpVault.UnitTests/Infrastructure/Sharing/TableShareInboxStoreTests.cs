@@ -3,11 +3,11 @@
 
 using Azure;
 using Azure.Data.Tables;
-using Mapster;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using SharpVault.Application.Common.Exceptions;
 using SharpVault.Application.Common.Models;
+using SharpVault.Application.Mapping;
 using SharpVault.Domain.Sharing;
 using SharpVault.Infrastructure.Sharing;
 using SharpVault.Infrastructure.Storage;
@@ -35,7 +35,7 @@ public sealed class TableShareInboxStoreTests
         service.GetTableClient(TableNames.ShareInbox).Returns(_table);
         _store = new TableShareInboxStore(service, _logger);
         TypeAdapterRegistration.EnsureInfrastructureMappings();
-        TypeAdapterConfig.GlobalSettings.Scan(typeof(VaultKeys).Assembly);
+        MappingConfig.EnsureRegistered(typeof(VaultKeys).Assembly);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

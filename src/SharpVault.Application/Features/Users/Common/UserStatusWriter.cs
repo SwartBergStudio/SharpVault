@@ -4,12 +4,13 @@
 using Mapster;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Application.Common.Models;
+using SharpVault.Application.Features.Vault.Common;
 using SharpVault.Domain.Users;
 using SharpVault.Dtos.Users;
 
 namespace SharpVault.Application.Features.Users.Common;
 
-public sealed class UserStatusWriter(IUserStore users, IUserAccessCache cache)
+public sealed class UserStatusWriter(IUserStore users, IUserAccessCache cache, TimeProvider timeProvider)
 {
     private const int MaxAttempts = 3;
 
@@ -19,9 +20,11 @@ public sealed class UserStatusWriter(IUserStore users, IUserAccessCache cache)
         string alreadyInStatusMessage,
         CancellationToken cancellationToken)
     {
-        for (var attempt = 0; attempt < MaxAttempts; attempt++)
+        cancellationToken.ThrowIfCancellationRequested();
+        using var committed = new CancellationTokenSource(VaultLimits.CommittedAuditTimeout, timeProvider);
+        for (var attempt = 0; ; attempt++)
         {
-            var stored = await users.GetAsync(userId, cancellationToken);
+            var stored = await users.GetAsync(userId, committed.Token);
             if (stored is null)
             {
                 return Result<UserSummaryDto>.NotFound();
@@ -29,12 +32,20 @@ public sealed class UserStatusWriter(IUserStore users, IUserAccessCache cache)
 
             if (stored.Value.Status == target)
             {
+                cache.Invalidate(userId);
                 return Result<UserSummaryDto>.Rejected(alreadyInStatusMessage);
+            }
+
+            if (attempt == MaxAttempts)
+            {
+                return Result<UserSummaryDto>.Conflict();
             }
 
             var changed = stored.Value;
             changed.Status = target;
-            var write = await users.ReplaceAsync(changed, stored.ETag, cancellationToken);
+            changed.ScheduledLockId = null;
+            changed.ScheduledLockAt = null;
+            var write = await users.ReplaceAsync(changed, stored.ETag, committed.Token);
             if (write == StoreWriteResult.Written)
             {
                 cache.Invalidate(userId);
@@ -46,7 +57,5 @@ public sealed class UserStatusWriter(IUserStore users, IUserAccessCache cache)
                 return Result<UserSummaryDto>.NotFound();
             }
         }
-
-        return Result<UserSummaryDto>.Conflict();
     }
 }

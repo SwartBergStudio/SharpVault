@@ -1,6 +1,7 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
+using SharpVault.Application.Common.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -24,7 +25,8 @@ public sealed class OneTimeLinkPurgeServiceTests
         _purger,
         Options.Create(options),
         TimeProvider.System,
-        _logger);
+        _logger,
+        new SharpVaultMetrics(new TestMeterFactory()));
 
     [Fact]
     public async Task PurgeDisabled_NeverCallsThePurger()

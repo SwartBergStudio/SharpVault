@@ -21,7 +21,7 @@ public sealed class AdminUsersTests(ApiTestFactory factory) : ApiSecurityTestBas
     private const int DefaultPageSize = 50;
     private const int MaximumPageSize = 100;
 
-    private static readonly string[] ItemProperties = ["displayName", "email", "lastSignInAt", "status", "userId"];
+    private static readonly string[] ItemProperties = ["displayName", "email", "lastSignInAt", "scheduledLockAt", "scheduledLockId", "status", "userId"];
     private static readonly string[] PageProperties = ["continuationToken", "users"];
 
     public static TheoryData<string> InvalidPageSizes() => ["0", "101", "abc", "2147483648", "99999999999999999999", "%00"];

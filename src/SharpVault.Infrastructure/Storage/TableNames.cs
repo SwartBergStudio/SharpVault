@@ -23,5 +23,13 @@ public static class TableNames
 
     public const string TransferJobs = "TransferJobs";
 
-    public static IReadOnlyList<string> All { get; } = [Users, AuditLog, Vaults, SecretAuditLog, Maintenance, ShareInbox, TransferJobs, SessionRevocations, OneTimeLinks];
+    public const string Settings = "Settings";
+
+    public const string LockSchedules = "LockSchedules";
+
+    public const string DataProtectionKeys = "DataProtectionKeys";
+
+    public const string RevealCounters = "RevealCounters";
+
+    public static IReadOnlyList<string> All { get; } = [Users, AuditLog, Vaults, SecretAuditLog, Maintenance, ShareInbox, TransferJobs, SessionRevocations, OneTimeLinks, Settings, LockSchedules, DataProtectionKeys, RevealCounters];
 }

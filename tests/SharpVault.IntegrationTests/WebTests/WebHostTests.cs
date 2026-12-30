@@ -241,7 +241,8 @@ public sealed partial class WebHostTests(WebTestFactory factory)
     public async Task WebHealth_AnonymousGet_Returns200()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using var client = factory.CreateWebClient();
+        using var host = factory.WithApiProbe(ApiHealthProbe.Answering());
+        using var client = host.CreateWebClient();
 
         var response = await client.GetAsync("/health", cancellationToken);
 

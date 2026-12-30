@@ -23,6 +23,7 @@ public sealed class SessionRevalidatorTests
 {
     private static readonly TimeSpan IdleLimit = IdleLockOptions.DefaultTimeout + SessionRevalidator.ServerIdleMargin;
     private static readonly TimeSpan OneMinute = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan FiveMinutes = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SessionLength = WebApp::SharpVault.Web.Security.SessionLifetime.Value;
 
     private static readonly ClaimsPrincipal Principal = new(new ClaimsIdentity(
@@ -43,8 +44,42 @@ public sealed class SessionRevalidatorTests
         var valid = await harness.Sut.IsStillValidAsync(Principal, Xunit.TestContext.Current.CancellationToken);
 
         Assert.False(valid);
-        await shared.Received(1).RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        await shared.Received(1).RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<HeldAccessToken>(), Arg.Any<CancellationToken>());
         await harness.Revocations.Received(1).RevokeAsync(SessionIdOf(Principal), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Revalidator_LowerIdleTimeoutFromApi_EndsIdleCircuit()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var shared = Substitute.For<ISharedSessionClient>();
+        shared.CheckAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new SharedSessionCheck(SharedSessionState.Active, FiveMinutes)));
+        var harness = Create(clock, shared);
+        clock.Advance(FiveMinutes + SessionRevalidator.ServerIdleMargin);
+
+        var valid = await harness.Sut.IsStillValidAsync(Principal, Xunit.TestContext.Current.CancellationToken);
+
+        Assert.False(valid);
+        Assert.Equal(FiveMinutes, harness.Idle.Timeout);
+        await shared.Received(1).RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<HeldAccessToken>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Revalidator_SharedRevokeFailed_Enqueues()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var shared = ActiveSharedClient();
+        shared.RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<HeldAccessToken>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(SharedRevokeOutcome.Failed));
+        var harness = Create(clock, shared);
+        clock.Advance(IdleLimit);
+
+        var valid = await harness.Sut.IsStillValidAsync(Principal, Xunit.TestContext.Current.CancellationToken);
+
+        Assert.False(valid);
+        var queued = Assert.Single(harness.Pending.TakeDue(DateTimeOffset.UtcNow.AddMinutes(10)));
+        Assert.Equal(SessionIdOf(Principal), queued.SessionId);
     }
 
     [Fact]
@@ -60,7 +95,7 @@ public sealed class SessionRevalidatorTests
         var valid = await harness.Sut.IsStillValidAsync(Principal, Xunit.TestContext.Current.CancellationToken);
 
         Assert.True(valid);
-        await shared.DidNotReceive().RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        await shared.DidNotReceive().RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<HeldAccessToken>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -74,7 +109,7 @@ public sealed class SessionRevalidatorTests
         var valid = await harness.Sut.IsStillValidAsync(Principal, Xunit.TestContext.Current.CancellationToken);
 
         Assert.True(valid);
-        await shared.DidNotReceive().RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        await shared.DidNotReceive().RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<HeldAccessToken>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -88,7 +123,7 @@ public sealed class SessionRevalidatorTests
 
         Assert.False(valid);
         await shared.DidNotReceive().CheckAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
-        await shared.DidNotReceive().RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        await shared.DidNotReceive().RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<HeldAccessToken>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -96,14 +131,14 @@ public sealed class SessionRevalidatorTests
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var shared = Substitute.For<ISharedSessionClient>();
-        shared.CheckAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(SharedSessionState.Ended));
+        shared.CheckAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new SharedSessionCheck(SharedSessionState.Ended, null)));
         var harness = Create(clock, shared);
 
         var valid = await harness.Sut.IsStillValidAsync(Principal, Xunit.TestContext.Current.CancellationToken);
 
         Assert.False(valid);
         await harness.Revocations.Received(1).RevokeAsync(SessionIdOf(Principal), Arg.Any<CancellationToken>());
-        await shared.DidNotReceive().RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>());
+        await shared.DidNotReceive().RevokeAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<HeldAccessToken>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -111,7 +146,7 @@ public sealed class SessionRevalidatorTests
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var shared = Substitute.For<ISharedSessionClient>();
-        shared.CheckAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(SharedSessionState.Forbidden));
+        shared.CheckAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new SharedSessionCheck(SharedSessionState.Forbidden, null)));
         var harness = Create(clock, shared);
 
         var valid = await harness.Sut.IsStillValidAsync(Principal, Xunit.TestContext.Current.CancellationToken);
@@ -202,7 +237,7 @@ public sealed class SessionRevalidatorTests
     private static ISharedSessionClient ActiveSharedClient()
     {
         var shared = Substitute.For<ISharedSessionClient>();
-        shared.CheckAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(SharedSessionState.Active));
+        shared.CheckAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new SharedSessionCheck(SharedSessionState.Active, null)));
         return shared;
     }
 
@@ -217,11 +252,13 @@ public sealed class SessionRevalidatorTests
         var revocations = Substitute.For<ISessionRevocationStore>();
         var tracker = new CircuitActivityTracker(new SessionActivityMap(clock));
         tracker.Bind(Principal.FindFirst(SessionClaims.SessionId)!.Value, clock.GetUtcNow().AddHours(8));
-        var sut = new SessionRevalidator(sessionValidator, shared, revocations, tracker, Options.Create(new IdleLockOptions()));
-        return new Harness(sut, tracker, revocations);
+        var idle = new IdleTimeoutState(Options.Create(new IdleLockOptions()));
+        var pending = new PendingSharedRevocations(TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<PendingSharedRevocations>.Instance);
+        var sut = new SessionRevalidator(sessionValidator, shared, revocations, tracker, idle, pending);
+        return new Harness(sut, tracker, revocations, idle, pending);
     }
 
-    private sealed record Harness(SessionRevalidator Sut, CircuitActivityTracker Tracker, ISessionRevocationStore Revocations);
+    private sealed record Harness(SessionRevalidator Sut, CircuitActivityTracker Tracker, ISessionRevocationStore Revocations, IdleTimeoutState Idle, PendingSharedRevocations Pending);
 
     private sealed class ThrowingHandler : HttpMessageHandler
     {

@@ -129,7 +129,7 @@ public sealed class GetUserCountsHandlerTests
 
     private Task<Result<UserCountsDto>> Handle(CancellationToken cancellationToken)
     {
-        var handler = new GetUserCountsQueryHandler(new AdminActorGuard(_currentUser, _users), _users, _vaults);
+        var handler = new GetUserCountsQueryHandler(new AdminActorGuard(_currentUser, _users, TimeProvider.System), _users, _vaults);
         return handler.Handle(new GetUserCountsQuery(_targetId), cancellationToken);
     }
 

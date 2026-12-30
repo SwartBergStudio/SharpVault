@@ -154,4 +154,20 @@ public sealed class TransferRequestFormTests : TransferUiTestHost
         _ = Transfers.DidNotReceiveWithAnyArgs().PreviewAsync(default, Xunit.TestContext.Current.CancellationToken);
         Assert.Empty(cut.FindAll("#transfer-submit"));
     }
+
+    [Fact]
+    public async Task TransferRequestForm_SourceScheduled_NoLockWarning()
+    {
+        var preview = Preview();
+        preview.SourceScheduledLockAt = At.AddDays(1);
+        ReturnsPreview(preview);
+        var cut = OpenForm();
+        cut.WaitForElement("#transfer-preview-items");
+
+        await ChooseAsync(cut, "transfer-category", ReasonCategoryDto.LeftCompany.ToString());
+
+        cut.WaitForElement("#transfer-form-source-scheduled");
+        Assert.Empty(cut.FindAll("#transfer-form-source-lock"));
+        Assert.Empty(cut.FindAll("#transfer-lock-source"));
+    }
 }

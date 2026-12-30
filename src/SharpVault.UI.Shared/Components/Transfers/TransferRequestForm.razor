@@ -34,6 +34,10 @@ else
                         <SvButton Id="transfer-lock-source" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.Lock" Disabled="IsCommandRunning" OnClick="@OpenLockSource">Lock the source user</SvButton>
                     </div>
                 }
+                @if (SourceScheduledAt is { } scheduledAt)
+                {
+                    <SvAlert Id="transfer-form-source-scheduled" Kind="AlertKind.Info">The source user is scheduled to be locked at @StampText.For(scheduledAt). The transfer waits for that lock and moves nothing until the lock is applied.</SvAlert>
+                }
                 @if (_preview is not null)
                 {
                     <SvSelect Id="transfer-scope" Label="What moves" Options="@ScopeOptions" Value="@_input.Scope.ToString()" ValueChanged="@SetScope" Disabled="IsCommandRunning" />

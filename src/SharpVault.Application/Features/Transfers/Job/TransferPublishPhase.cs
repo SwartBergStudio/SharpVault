@@ -141,33 +141,66 @@ public sealed partial class TransferPublishPhase(
             if (items.Count > 0)
             {
                 await cursor.SaveAsync(cancellationToken);
-                await AuditTransferredAsync(job, items, cancellationToken);
-                var groups = items.Select(item => new PublishGroup(
-                    item.Secret.Id,
-                    item.Secret,
-                    null,
-                    item.Versions,
-                    [secretRefs[item.Secret.Id], .. versionRefs[item.Secret.Id]],
-                    MergeOnly: false)).ToList();
-
-                var failures = await staging.PublishAsync(job.TargetUserId, job.Id, groups, cancellationToken);
-                job.PublishedItemCount += groups.Count - failures.Count;
-                await cursor.SaveAsync(cancellationToken);
-
-                var collided = failures
-                    .Where(failure => failure.Result == StoreWriteResult.AlreadyExists)
-                    .Select(failure => failure.ItemId)
-                    .ToHashSet();
-                if (collided.Count > 0)
-                {
-                    await PublishUnderNewIdsAsync(cursor, items.Where(item => collided.Contains(item.Secret.Id)).ToList(), secretRefs, versionRefs, lease, cancellationToken);
-                }
+                await PublishPageAsync(cursor, items, secretRefs, versionRefs, lease, cancellationToken);
             }
 
             token = page.ContinuationToken;
         }
         while (token is not null);
     }
+
+    private async Task PublishPageAsync(
+        TransferJobCursor cursor,
+        IReadOnlyList<StagedSecret> items,
+        Dictionary<Guid, StagedItemRef> secretRefs,
+        ILookup<Guid, StagedItemRef> versionRefs,
+        TransferLeaseKeeper lease,
+        CancellationToken cancellationToken)
+    {
+        var job = cursor.Job;
+        var held = await IdsHeldByTargetAsync(job.TargetUserId, items, cancellationToken);
+        var clear = items.Where(item => !held.Contains(item.Secret.Id)).ToList();
+        var collided = held.ToHashSet();
+
+        if (clear.Count > 0)
+        {
+            await AuditTransferredAsync(job, clear, cancellationToken);
+            var groups = clear.Select(item => ToPublishGroup(item, secretRefs, versionRefs)).ToList();
+            var failures = await staging.PublishAsync(job.TargetUserId, job.Id, groups, cancellationToken);
+            job.PublishedItemCount += groups.Count - failures.Count;
+            await cursor.SaveAsync(cancellationToken);
+            collided.UnionWith(failures
+                .Where(failure => failure.Result == StoreWriteResult.AlreadyExists)
+                .Select(failure => failure.ItemId));
+        }
+
+        if (collided.Count > 0)
+        {
+            await PublishUnderNewIdsAsync(cursor, items.Where(item => collided.Contains(item.Secret.Id)).ToList(), secretRefs, versionRefs, lease, cancellationToken);
+        }
+    }
+
+    private async Task<HashSet<Guid>> IdsHeldByTargetAsync(Guid targetOwnerId, IReadOnlyList<StagedSecret> items, CancellationToken cancellationToken)
+    {
+        var held = new HashSet<Guid>();
+        foreach (var item in items)
+        {
+            if (await vaults.GetSecretAsync(targetOwnerId, item.Secret.Id, cancellationToken) is not null)
+            {
+                held.Add(item.Secret.Id);
+            }
+        }
+
+        return held;
+    }
+
+    private static PublishGroup ToPublishGroup(StagedSecret item, Dictionary<Guid, StagedItemRef> secretRefs, ILookup<Guid, StagedItemRef> versionRefs) => new(
+        item.Secret.Id,
+        item.Secret,
+        null,
+        item.Versions,
+        [secretRefs[item.Secret.Id], .. versionRefs[item.Secret.Id]],
+        MergeOnly: false);
 
     private async Task PublishUnderNewIdsAsync(
         TransferJobCursor cursor,

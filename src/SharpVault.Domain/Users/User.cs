@@ -20,4 +20,8 @@ public sealed class User
     public bool IsAdmin { get; set; }
 
     public DateTimeOffset? RoleObservedAt { get; set; }
+
+    public Guid? ScheduledLockId { get; set; }
+
+    public DateTimeOffset? ScheduledLockAt { get; set; }
 }

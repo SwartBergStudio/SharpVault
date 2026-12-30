@@ -1,0 +1,15 @@
+<div class="sv-page-header">
+    <SvPageTitle Id="@TitleId">@Title</SvPageTitle>
+    <div class="sv-page-header__actions">@Actions</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string TitleId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+}

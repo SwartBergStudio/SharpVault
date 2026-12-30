@@ -66,6 +66,8 @@ public static class WebAuthenticationExtensions
         builder.Services.AddSingleton<SessionActivityMap>();
         builder.Services.AddScoped<CircuitActivityTracker>();
         builder.Services.AddScoped<CircuitHandler, CircuitActivityHandler>();
+        builder.Services.AddSingleton<PendingSharedRevocations>();
+        builder.Services.AddHostedService<SharedRevocationRetryService>();
         builder.Services.AddScoped<SessionRevalidator>();
         builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingSessionAuthenticationStateProvider>();
     }

@@ -25,13 +25,15 @@ public static class AdminUserEndpoints
             .WithTags("Admin users");
 
         group.MapGet(ApiRoutes.AdminUsers, ListUsersAsync)
+            .RequireRateLimiting(RateLimitPolicies.AdminActions)
             .WithName("AdminUsers_List")
             .WithSummary("List users.")
-            .WithDescription("Returns a page of users with directory data only: id, display name, email, status and last sign-in. No secrets, shares or vault contents are returned.")
+            .WithDescription("Returns a page of users with directory data only: id, display name, email, status, last sign-in and any pending scheduled lock. No secrets, shares or vault contents are returned.")
             .Produces<UserPageDto>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden);
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         group.MapGet(ApiRoutes.AdminUserCounts, GetUserCountsAsync)
             .RequireRateLimiting(RateLimitPolicies.AdminActions)
@@ -54,6 +56,22 @@ public static class AdminUserEndpoints
             .WithName("AdminUsers_Unlock")
             .WithSummary("Unlock a user.")
             .WithDescription("Unlocks a user with a reason category and a reason.")
+            .Produces<UserSummaryDto>()
+            .ProducesVaultProblems(itemRoute: true, concurrent: true);
+
+        group.MapPost(ApiRoutes.AdminUserLockSchedule, ScheduleLockAsync)
+            .RequireRateLimiting(RateLimitPolicies.AdminActions)
+            .WithName("AdminUsers_ScheduleLock")
+            .WithSummary("Schedule a lock for a user.")
+            .WithDescription("Schedules a lock at a UTC time at least 5 minutes ahead and at most 365 days ahead. The user is refused from that time on, even if the scheduled lock job is down. Administrators cannot schedule a lock on themselves.")
+            .Produces<UserSummaryDto>()
+            .ProducesVaultProblems(itemRoute: true, concurrent: true);
+
+        group.MapPost(ApiRoutes.AdminUserLockScheduleCancel, CancelScheduledLockAsync)
+            .RequireRateLimiting(RateLimitPolicies.AdminActions)
+            .WithName("AdminUsers_CancelScheduledLock")
+            .WithSummary("Cancel a scheduled lock.")
+            .WithDescription("Cancels a pending lock schedule with a reason category and a reason. Refused once the scheduled time has passed.")
             .Produces<UserSummaryDto>()
             .ProducesVaultProblems(itemRoute: true, concurrent: true);
 
@@ -84,6 +102,29 @@ public static class AdminUserEndpoints
         CancellationToken cancellationToken)
     {
         var command = new UnlockUserCommand(userId, TransferEnumMap.ToDomain(body.Category), body.Reason);
+        var result = await mediator.Send(command, cancellationToken);
+        return result.ToHttpResult();
+    }
+
+    private static async Task<IResult> ScheduleLockAsync(
+        Guid userId,
+        [FromBody] ScheduleLockRequestDto body,
+        IMediator mediator,
+        CancellationToken cancellationToken)
+    {
+        var command = new ScheduleLockCommand(userId, TransferEnumMap.ToDomain(body.Category), body.Reason, body.LockAt);
+        var result = await mediator.Send(command, cancellationToken);
+        return result.ToHttpResult();
+    }
+
+    private static async Task<IResult> CancelScheduledLockAsync(
+        Guid userId,
+        Guid scheduleId,
+        [FromBody] LockUserRequestDto body,
+        IMediator mediator,
+        CancellationToken cancellationToken)
+    {
+        var command = new CancelScheduledLockCommand(userId, scheduleId, TransferEnumMap.ToDomain(body.Category), body.Reason);
         var result = await mediator.Send(command, cancellationToken);
         return result.ToHttpResult();
     }

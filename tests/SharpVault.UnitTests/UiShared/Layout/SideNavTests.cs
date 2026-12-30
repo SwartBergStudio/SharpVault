@@ -57,7 +57,7 @@ public sealed class SideNavTests : ShellTestContext
         var cut = RenderNav(UserDto(isAdmin: true));
 
         var ids = cut.FindAll("#side-nav a").Select(link => link.Id).ToList();
-        Assert.Equal(["nav-account", "nav-admin-transfers", "nav-admin-users", "nav-one-time-links", "nav-recycle-bin", "nav-shared", "nav-vault"], ids.Order(StringComparer.Ordinal));
+        Assert.Equal(["nav-account", "nav-admin-audit", "nav-admin-settings", "nav-admin-transfers", "nav-admin-users", "nav-one-time-links", "nav-recycle-bin", "nav-shared", "nav-vault"], ids.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -117,6 +117,16 @@ public sealed class SideNavTests : ShellTestContext
     }
 
     [Fact]
+    public void SideNav_Admin_ShowsAuditLinkToTheAuditRoute()
+    {
+        Authorization.SetAuthorized(DisplayName);
+
+        var cut = RenderNav(UserDto(isAdmin: true));
+
+        Assert.Equal(AuditRoutes.AdminAudit, cut.Find("#nav-admin-audit").GetAttribute("href"));
+    }
+
+    [Fact]
     public void SideNav_SignedIn_NavigationIsLabelledAndEveryLinkHasIdAndText()
     {
         Authorization.SetAuthorized(DisplayName);
@@ -131,4 +141,13 @@ public sealed class SideNavTests : ShellTestContext
         });
     }
 
+    [Fact]
+    public void SideNav_Admin_ShowsSettingsLink()
+    {
+        Authorization.SetAuthorized(DisplayName);
+
+        var cut = RenderNav(UserDto(isAdmin: true));
+
+        Assert.Equal(SettingsRoutes.AdminSettings, cut.Find("#nav-admin-settings").GetAttribute("href"));
+    }
 }

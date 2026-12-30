@@ -76,7 +76,7 @@ public sealed class ProductionEncryptionStartupTests(ProductionApiTestFactory fa
             builder.UseSetting("Encryption:DevelopmentKeyMaterial", material);
         });
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.DevelopmentProviderNotAllowed, invalid.Message);
@@ -89,7 +89,7 @@ public sealed class ProductionEncryptionStartupTests(ProductionApiTestFactory fa
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("Encryption:Provider", "Development"));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.DevelopmentProviderNotAllowed, invalid.Message);
@@ -103,7 +103,7 @@ public sealed class ProductionEncryptionStartupTests(ProductionApiTestFactory fa
         factory.Logs.Clear();
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("Encryption:DevelopmentKeyMaterial", material));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.DevelopmentKeyMaterialNotAllowed, invalid.Message);
@@ -123,7 +123,7 @@ public sealed class ProductionEncryptionStartupTests(ProductionApiTestFactory fa
             builder.UseSetting("Encryption:DevelopmentKeyMaterial", RandomNumberGenerator.GetHexString(48, true));
         });
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.DevelopmentProviderNotAllowed, invalid.Message);
@@ -138,7 +138,7 @@ public sealed class ProductionEncryptionStartupTests(ProductionApiTestFactory fa
             builder.UseSetting("Encryption:Provider", "Development");
         });
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.IsType<InvalidOperationException>(exception);
     }
@@ -148,7 +148,7 @@ public sealed class ProductionEncryptionStartupTests(ProductionApiTestFactory fa
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("Encryption:KeyVaultKeyId", null));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.KeyVaultKeyIdInvalid, invalid.Message);
@@ -161,7 +161,7 @@ public sealed class ProductionEncryptionStartupTests(ProductionApiTestFactory fa
         factory.Logs.Clear();
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("Encryption:KeyVaultKeyId", keyId));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.KeyVaultKeyIdInvalid, invalid.Message);
@@ -176,7 +176,7 @@ public sealed class ProductionEncryptionStartupTests(ProductionApiTestFactory fa
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("Encryption:Provider", "1"));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.DevelopmentProviderNotAllowed, invalid.Message);
@@ -187,7 +187,7 @@ public sealed class ProductionEncryptionStartupTests(ProductionApiTestFactory fa
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("Encryption:Provider", "7"));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.UnknownProvider, invalid.Message);
@@ -198,7 +198,7 @@ public sealed class ProductionEncryptionStartupTests(ProductionApiTestFactory fa
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("Encryption:Provider", "development"));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.DevelopmentProviderNotAllowed, invalid.Message);

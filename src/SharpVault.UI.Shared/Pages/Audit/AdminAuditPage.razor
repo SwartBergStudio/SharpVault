@@ -1,0 +1,13 @@
+@page "/admin/audit"
+@attribute [Authorize]
+
+<PageTitle>Audit log</PageTitle>
+
+<SvPageTitle Id="admin-audit-heading">Audit log</SvPageTitle>
+
+<AuditLogView @key="UserId" UserId="UserId" />
+
+@code {
+    [SupplyParameterFromQuery(Name = AuditRoutes.UserParameter)]
+    public Guid? UserId { get; set; }
+}

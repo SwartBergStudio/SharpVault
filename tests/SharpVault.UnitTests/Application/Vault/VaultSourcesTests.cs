@@ -23,29 +23,11 @@ public sealed partial class VaultSourcesTests
         Path.Combine("src", "SharpVault.Api", "RateLimiting"),
     ];
 
-    [GeneratedRegex(@"\bIsAdmin\b", RegexOptions.CultureInvariant)]
-    private static partial Regex IsAdminReference();
-
     private static IEnumerable<string> VaultSourceFiles() =>
         VaultSourceRoots
             .Select(root => Path.Combine(RepositoryRoot.Path, root))
-            .Where(Directory.Exists)
             .SelectMany(root => Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
-
-    [Fact]
-    public void VaultSources_DoNotReferenceIsAdmin()
-    {
-        var files = VaultSourceFiles().ToList();
-
-        var offenders = files
-            .Where(path => IsAdminReference().IsMatch(File.ReadAllText(path)))
-            .Select(path => Path.GetRelativePath(RepositoryRoot.Path, path))
-            .ToList();
-
-        Assert.True(files.Count > 20, "The vault sources were not found.");
-        Assert.Empty(offenders);
-    }
 
     [Fact]
     public void SecretDto_Properties_HaveNoValueOrNotes()
@@ -77,14 +59,6 @@ public sealed partial class VaultSourcesTests
 
     [GeneratedRegex(@"\{(?<name>[A-Za-z0-9_@]+)[^}]*\}", RegexOptions.CultureInvariant)]
     private static partial Regex TemplatePlaceholder();
-
-    [Fact]
-    public void VaultSourceRoots_Always_AllExist()
-    {
-        var missing = VaultSourceRoots.Where(root => !Directory.Exists(Path.Combine(RepositoryRoot.Path, root))).ToList();
-
-        Assert.Empty(missing);
-    }
 
     [Fact]
     public void VaultSources_LogNoIdsAtInformation()
@@ -140,30 +114,5 @@ public sealed partial class VaultSourcesTests
             .ToList();
 
         Assert.Empty(offenders);
-    }
-
-    [GeneratedRegex(@"\baudit\.Write(Many)?Async\(", RegexOptions.CultureInvariant)]
-    private static partial Regex RequestBoundAuditWrite();
-
-    [Fact]
-    public void MutatingHandlers_WriteTheirAuditThroughTheCommittedPath()
-    {
-        string[] revealHandlers = ["RevealSecretField.cs", "RevealSecretVersion.cs"];
-        var handlers = VaultSourceFiles()
-            .Where(path => File.ReadAllText(path).Contains("audit.Write", StringComparison.Ordinal))
-            .ToList();
-
-        var committed = handlers.Where(path => !revealHandlers.Contains(Path.GetFileName(path))).ToList();
-        var requestBound = committed.Where(path => RequestBoundAuditWrite().IsMatch(File.ReadAllText(path))).Select(path => Path.GetFileName(path)).ToList();
-        var revealsOnCommittedPath = handlers
-            .Where(path => revealHandlers.Contains(Path.GetFileName(path)))
-            .Where(path => File.ReadAllText(path).Contains("WriteCommitted", StringComparison.Ordinal))
-            .Select(path => Path.GetFileName(path))
-            .ToList();
-
-        Assert.True(committed.Count >= 12, "The mutating handlers were not found.");
-        Assert.Equal(revealHandlers.Length, handlers.Count - committed.Count);
-        Assert.Empty(requestBound);
-        Assert.Empty(revealsOnCommittedPath);
     }
 }

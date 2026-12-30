@@ -3,7 +3,6 @@
 
 using System.Globalization;
 using System.Security.Claims;
-using Microsoft.Extensions.Options;
 using SharpVault.UI.Shared.Services.Auth;
 using SharpVault.UI.Shared.Services.Idle;
 
@@ -14,7 +13,8 @@ public sealed class SessionRevalidator(
     ISharedSessionClient shared,
     ISessionRevocationStore revocations,
     CircuitActivityTracker activity,
-    IOptions<IdleLockOptions> idleOptions)
+    IdleTimeoutState idleTimeout,
+    PendingSharedRevocations pendingRevocations)
 {
     public static readonly TimeSpan ServerIdleMargin = TimeSpan.FromMinutes(2);
 
@@ -35,12 +35,18 @@ public sealed class SessionRevalidator(
         }
 
         activity.Bind(sessionId, expiresAt);
-        if (activity.IdleFor >= ServerIdleLimit(idleOptions.Value.Timeout))
+        var check = await shared.CheckAsync(principal, cancellationToken);
+        if (check.IdleLockTimeout is { } timeout)
+        {
+            await idleTimeout.ApplyAsync(timeout);
+        }
+
+        if (activity.IdleFor >= ServerIdleLimit(idleTimeout.Timeout))
         {
             return await EndAsync(principal, share: true, cancellationToken);
         }
 
-        return await shared.CheckAsync(principal, cancellationToken) is SharedSessionState.Ended or SharedSessionState.Forbidden
+        return check.State is SharedSessionState.Ended or SharedSessionState.Forbidden
             ? await EndAsync(principal, share: false, cancellationToken)
             : true;
     }
@@ -71,7 +77,7 @@ public sealed class SessionRevalidator(
 
         if (share)
         {
-            await shared.RevokeAsync(principal, cancellationToken);
+            await pendingRevocations.RevokeOrQueueAsync(shared, principal, cancellationToken);
         }
 
         return false;

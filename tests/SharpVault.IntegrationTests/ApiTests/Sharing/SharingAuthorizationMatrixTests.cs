@@ -323,7 +323,7 @@ public sealed class SharingAuthorizationMatrixTests(ApiTestFactory factory) : Va
         }
 
         var audit = (await ListAuditRowsAsync())
-            .Count(row => row.GetString("EventType") is { } name && name != nameof(AuditEventType.SignIn));
+            .Count(row => row.GetString("EventType") is { } name && name is not (nameof(AuditEventType.SignIn) or nameof(AuditEventType.LockedUserDenied)));
         return new TableSnapshot([.. rows.Order(StringComparer.Ordinal)], audit);
     }
 

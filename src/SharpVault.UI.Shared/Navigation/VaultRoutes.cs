@@ -20,6 +20,8 @@ public static class VaultRoutes
 
     public static string History(Guid secretId) => $"{Secret(secretId)}/history";
 
+    public static string Activity(Guid secretId) => $"{Secret(secretId)}/activity";
+
     public static string WithSearch(string route, string term)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(route);

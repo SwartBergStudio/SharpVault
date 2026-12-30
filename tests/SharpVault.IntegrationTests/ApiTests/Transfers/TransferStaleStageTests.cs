@@ -34,6 +34,7 @@ public sealed class TransferStaleStageTests(ApiTestFactory factory) : TransferTe
     private const string EditedValue = "value-edited-while-the-takeover-ran";
     private const string SecretName = "Stale stage subject";
     private const int SeededSecretCount = 3;
+    private const string TakeoverFinished = "takeover-finished";
 
     [Fact]
     public async Task StaleStageWrite_AfterAnotherRunnerCompleted_LeavesNoStagedRow()
@@ -292,6 +293,53 @@ public sealed class TransferStaleStageTests(ApiTestFactory factory) : TransferTe
         Assert.Equal(1, fired);
         Assert.False(await FenceRowExistsAsync(TestUsers.OtherUser.ObjectId, transferId));
     }
+
+    [Fact]
+    public async Task StaleRunner_TakingTheFence_FailsOnItsJobSave_AndTheLiveRunnerFinishes()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var transferId = Guid.Empty;
+        var events = new ConcurrentQueue<string>();
+        var takeover = new FirstStageWrite(async () =>
+        {
+            clock.Advance(TimeSpan.FromMinutes(3));
+            await RunTakeoverUntilAsync(clock, async () => IsReleasingOrLater((await GetTransferAsync(TestUsers.Admin, transferId)).State));
+            events.Enqueue(TakeoverFinished);
+        }, nameof(ITransferStagingStore.TakeFenceAsync));
+        UseHost(Rig(clock, async (method, args) =>
+        {
+            events.Enqueue(method.Name);
+            await takeover.Invoke(method, args);
+        }));
+        await WarmUpAllAsync(AllParticipants);
+        var seeded = await SeedVaultAsync(TestUsers.User, SeededSecretCount, 0);
+        var transfer = await RequestAsync(TestUsers.Admin, TestUsers.User, TestUsers.OtherUser);
+        transferId = transfer.Id;
+        await ApproveAsync(TestUsers.SecondAdmin, transfer);
+
+        await Runner.RunOnceAsync(Token);
+
+        Assert.True(takeover.Fired, "The first fence take was never reached, so the stale runner was not exercised.");
+        var sequence = events.ToArray();
+        var takeoverEnd = Array.IndexOf(sequence, TakeoverFinished);
+        Assert.True(takeoverEnd >= 0, "The live runner never finished its takeover.");
+        Assert.True(
+            Array.LastIndexOf(sequence, nameof(ITransferStagingStore.ReleaseFenceAsync)) > takeoverEnd,
+            "The stale runner never released a fence after the live runner moved on, so it did not take the fence after the takeover.");
+        Assert.Contains(Logs.Entries, entry => entry.Message.Contains("was changed by another request", StringComparison.Ordinal));
+
+        var settled = await ResumeUntilAsync(clock, transferId, TransferStateDto.Completed);
+
+        Assert.Equal(TransferStateDto.Completed, settled.State);
+        Assert.Equal(0, settled.RenamedItemCount);
+        var moved = await ListAllSecretsAsync(TestUsers.OtherUser);
+        Assert.Equal(seeded.Secrets.Count, moved.Count);
+        Assert.Equal(seeded.Secrets.Count, moved.Select(item => item.Id).Distinct().Count());
+        Assert.False(await FenceRowExistsAsync(TestUsers.OtherUser.ObjectId, transferId));
+    }
+
+    private static bool IsReleasingOrLater(TransferStateDto state) =>
+        state is TransferStateDto.Releasing or TransferStateDto.Publishing or TransferStateDto.Reassigning or TransferStateDto.Completed;
 
     private async Task<bool> FenceRowExistsAsync(Guid owner, Guid transferId) =>
         (await VaultsTable.GetEntityIfExistsAsync<TableEntity>(VaultKeys.PartitionKey(owner), VaultKeys.StagingFenceRowKey(transferId), cancellationToken: Token)).HasValue;

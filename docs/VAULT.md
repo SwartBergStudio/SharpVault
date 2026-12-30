@@ -1,6 +1,6 @@
 # Vault
 
-The vault stores each user's secrets, folders, history and recycle bin. It is on the `feature/local-debug-auth` branch (Stage 4). Sharing (Stage 5, see [SHARING.md](SHARING.md)) and admin transfers (Stage 6, see [TRANSFERS.md](TRANSFERS.md)) are built on the same branch. The audit log screens are not built yet.
+The vault stores each user's secrets, folders, history and recycle bin. It is on the `feature/local-debug-auth` branch (Stage 4). Sharing (Stage 5, see [SHARING.md](SHARING.md)) and admin transfers (Stage 6, see [TRANSFERS.md](TRANSFERS.md)) are built on the same branch. Each owner can see the activity of their own secrets, see [Activity](#activity). The admin audit log is described in [AUDIT.md](AUDIT.md).
 
 Requirement ids: SEC-1 to SEC-5, FLD-1 to FLD-3 and VIS-1 (see [REQUIREMENTS.md](REQUIREMENTS.md)). VIS-2 holds in the API: admin rights give no access to other users' items, and every vault endpoint uses the caller's own partition. The owner-only access policy is the sharing hook (see [Access](#access-and-the-sharing-hook)).
 
@@ -74,7 +74,7 @@ A change to the same item by another request while a purge or restore runs retur
 - A value or the notes are hidden by default. Showing them is an explicit reveal, and the response holds the text for that one call only.
 - Reveal and copy are the same request with a different intent (`View` or `Copy`). Each one is audited before the text is returned. If the audit cannot be written, the request fails and the text is not returned.
 - The reveal endpoints allow 60 calls per minute for each user. All other vault endpoints allow 600 calls per minute for each user. Both limits count one-minute windows for the caller's object id. A caller over the limit gets 429.
-- In the browser, a copied value is written to the clipboard and the clipboard is cleared 30 seconds later. The clear writes an empty string without checking what the clipboard holds by then, so anything copied after the secret is also cleared. A second copy restarts the timer. A revealed value is hidden again after 30 seconds. Both delays come from the UI settings (`VaultUiSettings`). They are not yet configurable by an admin (ADM-4).
+- In the browser, a copied value is written to the clipboard and the clipboard is cleared 30 seconds later. The clear writes an empty string without checking what the clipboard holds by then, so anything copied after the secret is also cleared. A second copy restarts the timer. A revealed value is hidden again after 30 seconds, and that delay is fixed. An admin sets the clipboard clear delay on the organisation settings page, between 10 and 300 seconds (ADM-4).
 - If the browser refuses the clear, for example because the window has no focus, the clear is retried when the window gains focus or becomes visible again. Until then the secret stays on the clipboard.
 - The timer runs in the server circuit, and the clear reaches the browser through JS interop. If the circuit has ended, the clear is not sent.
 - Behaviour in Firefox, Safari and unfocused windows has not been checked in a browser yet.
@@ -98,7 +98,16 @@ The generated value goes into the form only when the user chooses to use it.
 
 ## Audit
 
-Every reveal, copy, create, change, move, delete, restore, purge and history action writes an audit entry (AUD-2). An entry holds the event type, the actor, the owner, the item id, the time and the IP address. It never holds a value. Writes after a change is committed use a separate path that does not depend on the request being still open, so a client that disconnects does not lose the entry. If an entry cannot be written, the failure is logged with the event type, the item id and the exception type. The log never holds a value. The log search screen (AUD-4, AUD-5) is not built yet.
+Every reveal, copy, create, change, move, delete, restore, purge and history action writes an audit entry (AUD-2). An entry holds the event type, the actor, the owner, the item id, the time and the IP address. It never holds a value. Writes after a change is committed use a separate path that does not depend on the request being still open, so a client that disconnects does not lose the entry. If an entry cannot be written, the failure is logged with the event type, the item id and the exception type. The log never holds a value. Admins search and export the log, see [AUDIT.md](AUDIT.md).
+
+## Activity
+
+The owner of a secret can see what happened to it (AUD-5).
+
+- **Page:** `/vault/secrets/{id}/activity`.
+- **API:** `GET /api/vault/secrets/{secretId}/activity`, with `pageSize` (at most 50) and `continuationToken`. Like every vault route, it needs the `SharpVault.User` role and the lock check.
+- **Who sees it:** only the owner. The lookup uses the caller's own id, so a share recipient, an admin or anyone else gets 404. A secret that does not exist also gets 404. Admins see the full log in [AUDIT.md](AUDIT.md).
+- **What a row shows:** the event and the actor's name, and for a share the recipient's name and the permission. The full audit fields (IP address, user agent, reason, transfer id) are in the admin log only, see [AUDIT.md](AUDIT.md).
 
 ## Errors
 
@@ -137,6 +146,7 @@ All routes are under `/api/vault`, need the `SharpVault.User` role, and are rate
 | E18 | `POST /recycle-bin/folders/{folderId}/restore` | | 200 `FolderDto` (the restored root of the subtree) |
 | E19 | `DELETE /recycle-bin/secrets/{secretId}` | | 204 |
 | E20 | `DELETE /recycle-bin/folders/{folderId}` | | 204 |
+| E21 | `GET /secrets/{secretId}/activity` | `pageSize`, `continuationToken` | 200 `SecretActivityPageDto` (owner only, see [Activity](#activity)) |
 
 Input bodies reject unknown members and do not accept ids, owners, timestamps or revisions. Enum values travel by exact name.
 
@@ -152,12 +162,11 @@ Input bodies reject unknown members and do not accept ids, owners, timestamps or
 | `/vault/secrets/{id}/edit` | Edit a secret (refused for a damaged item) |
 | `/vault/secrets/{id}/history` | History, with reveal, copy and restore |
 | `/vault/recycle-bin` | Recycle bin, with restore and purge |
+| `/vault/secrets/{id}/activity` | Activity of one secret, for its owner |
 
 Vault pages run in interactive server mode. They are reached through the side navigation.
 
 ## Not built yet
 
 - Sharing, transfers and one-time share links are built (see [SHARING.md](SHARING.md), [TRANSFERS.md](TRANSFERS.md) and [ONE-TIME-LINKS.md](ONE-TIME-LINKS.md)).
-- Audit search and history screens (AUD-4, AUD-5).
-- A configurable clipboard timeout (ADM-4).
 - Real browser checks of the clipboard, the dialogs and the idle lock (see [PROGRESS.md](PROGRESS.md)).

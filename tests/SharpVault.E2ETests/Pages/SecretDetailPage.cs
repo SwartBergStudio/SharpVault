@@ -13,6 +13,7 @@ public sealed class SecretDetailPage(IPage page) : PageObject(page)
     private const string ValueId = "secret-value";
     private const string RevealNotesId = "secret-notes-reveal";
     private const string NotesId = "secret-notes";
+    private const string ActivityLinkId = "secret-activity-link";
 
     public async Task WaitForAsync() => await ShowsAsync(SecretHeadingId);
 
@@ -22,6 +23,8 @@ public sealed class SecretDetailPage(IPage page) : PageObject(page)
         var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         return Guid.Parse(segments[^1] == "edit" || segments[^1] == "history" ? segments[^2] : segments[^1]);
     }
+
+    public Task OpenActivityAsync() => ClickAsync(ActivityLinkId);
 
     public async Task RevealValueAsync(string expected)
     {

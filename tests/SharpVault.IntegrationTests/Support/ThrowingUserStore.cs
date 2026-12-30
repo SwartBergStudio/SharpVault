@@ -27,4 +27,12 @@ public sealed class ThrowingUserStore : IUserStore
 
     public Task<IReadOnlyList<User>> ListAdminsAsync(int limit, CancellationToken cancellationToken) =>
         throw new RequestFailedException(ServiceUnavailable, Message);
+
+    public Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken) =>
+        throw new RequestFailedException(ServiceUnavailable, Message);
+
+    public Task<IReadOnlyDictionary<Guid, string>> ListDisplayNamesAsync(int maxPages, CancellationToken cancellationToken) =>
+        throw new RequestFailedException(ServiceUnavailable, Message);
 }

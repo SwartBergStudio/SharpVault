@@ -1,6 +1,7 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
+using SharpVault.Application.Common.Diagnostics;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using SharpVault.Application.Common.Encryption;
@@ -343,7 +344,12 @@ public sealed class EncryptionPerformanceTests
 
     private static EnvelopeEncryptor CreateKeyVaultEncryptor(PerformanceKeyVaultHandler vault)
     {
-        var provider = new KeyVaultKeyWrapProvider(vault, TestEncryptionOptions.KeyVault(PerformanceKeyVaultHandler.VersionlessKeyId));
+        var provider = new KeyVaultKeyWrapProvider(
+            vault,
+            TestEncryptionOptions.KeyVault(PerformanceKeyVaultHandler.VersionlessKeyId),
+            TimeProvider.System,
+            new KeyVaultHealthState(), new SharpVaultMetrics(new TestMeterFactory()),
+            NullLogger<KeyVaultKeyWrapProvider>.Instance);
         return new EnvelopeEncryptor(provider, NullLogger<EnvelopeEncryptor>.Instance);
     }
 

@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- .NET 10 SDK. `global.json` pins 10.0.100 with `rollForward` set to `latestFeature`, and pins the Aspire SDK to 13.6.4.
+- .NET 10 SDK. `global.json` pins 10.0.100 with `rollForward` set to `latestFeature`. The Aspire packages are version 17.0.2, set in `Directory.Packages.props`.
 - Docker, running. The AppHost runs Azurite in a container, and the integration tests start their own Azurite container.
 - Optional: the HTTPS profile needs a trusted development certificate. If it fails with a certificate error, run `dotnet dev-certs https --trust`.
 - Optional: Entra ID settings, only if you want to sign in with a real Entra ID tenant. Without them the app runs in local mode (see below). The Entra steps are in [ENTRA-SETUP.md](ENTRA-SETUP.md).
@@ -21,14 +21,14 @@ dotnet run --project src/SharpVault.AppHost
 
 This starts the Aspire AppHost with these resources:
 
-- `storage`: Azurite, run as an emulator container with a persistent lifetime and a named data volume.
+- `storage`: Azurite, run as an emulator container named `sharpvault-storage`, with a persistent lifetime and the data volume `sharpvault-storage-data`. Both names are fixed, so each run finds the same data.
 - `tables`: the Table Storage endpoint on that emulator. The API references it.
 - `api`: `SharpVault.Api`, which waits for `tables` and is checked on `/health`.
 - `web`: `SharpVault.Web`, which waits for `api` and is exposed as an external endpoint.
 
 The launch profiles in `src/SharpVault.AppHost/Properties/launchSettings.json` set `ASPNETCORE_ENVIRONMENT` to `Development`, so the API serves OpenAPI at `/openapi/v1.json` and Scalar at `/scalar`.
 
-With no Entra ID settings, `api` and `web` start in local mode. The AppHost does not need any setting for this.
+With no Entra ID settings, `api` and `web` start in local mode. The AppHost does not need any setting for this. In Development the web app keeps its sign-in cookie keys in the framework's file key ring, so it needs no Data Protection setting. Outside Development see [DEPLOYMENT.md](DEPLOYMENT.md).
 
 The run mode also gives `api` and `web` a `WebGateway__Key` (the generated parameter `web-gateway-key`, kept in the AppHost user secrets like the development key), and sets `OneTimeLinks__Enabled` to `true` on `api`. Running the hosts by hand, outside the AppHost, sets neither, so one-time links are off. To try them that way, set the same `WebGateway:Key` of at least 32 characters on both hosts, and `OneTimeLinks:Enabled` on the API. Local addresses in the audit log are normally loopback. See [ONE-TIME-LINKS.md](ONE-TIME-LINKS.md).
 
@@ -105,7 +105,7 @@ The transfer runs inside the API process. The background runner polls every 15 s
 
 ### Idle sign-out
 
-The web app signs a user out after a period without input. The default is 15 minutes. Set `IdleLock:Timeout` (for example `00:05:00`) in the web app's configuration to change it. The allowed range is 1 minute to 8 hours. There is no screen to change it yet.
+The web app signs a user out after a period without input. The default is 15 minutes, from `IdleLock:Timeout` in the web app's configuration. An admin can change the timeout on the organisation settings page (`/admin/settings`). The allowed range is 1 minute to 8 hours. The web app applies the stored value to open sessions within about a minute. Until the API answers, the configured value is used.
 
 - The browser timer does the sign-out. Activity in any tab resets it, and it is shared through `localStorage`.
 - The server also ends the session when there has been no inbound activity for the timeout plus 2 minutes. A blocked script therefore cannot keep a session alive on an interactive page. The browser sends a heartbeat at most once a minute while the user is active, so an active user is not signed out.
@@ -189,27 +189,26 @@ The data is not lost while the Azurite volume exists. If you put the old key mat
 
 ## Persistent Azurite
 
-The storage emulator uses `ContainerLifetime.Persistent`, so the container keeps running after the AppHost stops, and it keeps its data in a named Docker volume. Your local data survives between debug sessions.
+The storage emulator uses `ContainerLifetime.Persistent`, so the container keeps running after the AppHost stops, and it keeps its data in the named Docker volume `sharpvault-storage-data`. Your local data survives between debug sessions.
 
 Stop the container without losing data:
 
 ```bash
-docker ps --filter "ancestor=mcr.microsoft.com/azure-storage/azurite:3.35.0"
-docker stop <container-id>
+docker stop sharpvault-storage
 ```
 
 ## Wipe local data
 
-Remove the container and the volume. Aspire names the volume with the `-storage-data` suffix, so find it first:
+Remove the container and the volume. Both names are fixed:
 
 ```bash
-docker ps -a --filter "ancestor=mcr.microsoft.com/azure-storage/azurite:3.35.0"
-docker rm -f <container-id>
-docker volume ls --filter "name=storage-data"
-docker volume rm <volume-name>
+docker rm -f sharpvault-storage
+docker volume rm sharpvault-storage-data
 ```
 
-The next AppHost run creates a fresh container and volume, and the API seeds the four local accounts again on its first start.
+The next AppHost run creates a fresh container and volume, and the API seeds the four local accounts again on its first start. The data from earlier runs is not visible to the new run.
+
+Earlier versions of the AppHost gave the volume a name that ended in a hash of the AppHost path. The AppHost no longer uses that volume, and it still holds the old data. You can delete it yourself when you no longer need that data. Find it with `docker volume ls`, and remove it with `docker volume rm <volume-name>`. The repository does not remove it for you.
 
 ## Run the tests
 
@@ -217,7 +216,7 @@ The solution is `SharpVault.slnx`. Maui is not part of the Linux build (it is pl
 
 ```bash
 dotnet build SharpVault.slnx
-dotnet test SharpVault.slnx --filter "Category!=Performance&Category!=E2E&Category!=SiteTour"
+dotnet test SharpVault.slnx --filter "Category!=Performance&Category!=E2E&Category!=SiteTour&Category!=Container"
 ```
 
 Filters:
@@ -230,16 +229,54 @@ dotnet test SharpVault.slnx --filter "FullyQualifiedName~HealthEndpointTests"
 
 - `Category=Security` selects the security tests.
 - `Category=Performance` selects the timing tests in `PerformanceTestGroup`. They run only in CI on pushes to `main`.
-- `Category!=Performance&Category!=E2E&Category!=SiteTour` is the default for local runs and the test step in CI. The filter has to name all three categories: `SharpVault.slnx` includes the browser project, and the screenshot tour must never run by default.
+- `Category!=Performance&Category!=E2E&Category!=SiteTour&Category!=Container` is the default for local runs and the test step in CI. The filter has to name all four categories: `SharpVault.slnx` includes the browser project, the screenshot tour must never run by default, and the container publish test runs in its own CI job.
 - `Category=E2E` selects the browser journeys in `tests/SharpVault.E2ETests`. They need Docker, the system Chrome and a built Api and Web. CI runs them in the `e2e` job.
 - `Category=SiteTour` selects the screenshot tour. It is never run in CI. See [TESTING.md](TESTING.md#browser-e2e-tests) for the commands.
+- `Category=Container` selects the container publish test. It needs no Docker. The `containers` job in CI runs it after the test step.
 
 The test projects, collections and helpers are described in [TESTING.md](TESTING.md).
+
+## Backup and restore locally
+
+The backup tool (`src/SharpVault.Backup`) works against the AppHost's Azurite the same way it works against Azure. Two things differ locally.
+
+1. **Development mode.** The tool accepts a connection string only in the Development environment. Set `DOTNET_ENVIRONMENT` to `Development` for the run.
+2. **The table endpoint.** Use the table service address of the `sharpvault-storage` container. The Aspire dashboard shows it. Azurite's table service listens on port 10002 inside the container. The connection string is the standard Azurite development connection string from the Azurite documentation, with that table endpoint.
+
+PowerShell:
+
+```powershell
+$env:DOTNET_ENVIRONMENT = "Development"
+$env:ConnectionStrings__tables = "<Azurite table connection string, with the table endpoint port>"
+$env:Backup__Key = "<32 random bytes, base64>"
+dotnet run --project src/SharpVault.Backup -- backup --out "C:\SharpVaultBackups\local-1"
+dotnet run --project src/SharpVault.Backup -- verify --in "C:\SharpVaultBackups\local-1"
+```
+
+Bash:
+
+```bash
+export DOTNET_ENVIRONMENT=Development
+export ConnectionStrings__tables="<Azurite table connection string, with the table endpoint port>"
+export Backup__Key="<32 random bytes, base64>"
+dotnet run --project src/SharpVault.Backup -- backup --out /path/outside/the/repository/local-1
+dotnet run --project src/SharpVault.Backup -- verify --in /path/outside/the/repository/local-1
+```
+
+The output folder must be new or empty, and it must sit outside the repository. Create the key with `openssl rand -base64 32`. That command is not run in this repository. Keep the key for as long as you need the backup. Without it the backup cannot be read. The Development key that wraps the data (see [Development encryption key](#development-encryption-key)) must be the same one when you restore. Otherwise the restored secrets cannot be read.
+
+**Restore needs an empty target.** The AppHost's API writes four local accounts into `Users` when it starts, so a restore into the AppHost's own storage is refused once the API has started. For a local restore test, start a second, empty Azurite table service on its own, for example:
+
+```bash
+docker run -d --name sharpvault-restore-test -p 10012:10002 mcr.microsoft.com/azure-storage/azurite:3.37.0 azurite-table --tableHost 0.0.0.0
+```
+
+This command is not run in this repository. Point `ConnectionStrings__tables` at port 10012, and run `restore --in <folder>` and then `restore --in <folder> --confirm-rollback`. Remove the container with `docker rm -f sharpvault-restore-test` when you are done. The steps for a real restore are in [DEPLOYMENT.md](DEPLOYMENT.md#backup-and-restore).
 
 ## Coverage
 
 ```bash
-dotnet test SharpVault.slnx -c Release --filter "Category!=Performance&Category!=E2E&Category!=SiteTour" --settings tests/coverage.runsettings --collect "XPlat Code Coverage" --results-directory TestResults
+dotnet test SharpVault.slnx -c Release --filter "Category!=Performance&Category!=E2E&Category!=SiteTour&Category!=Container" --settings tests/coverage.runsettings --collect "XPlat Code Coverage" --results-directory TestResults
 dotnet tool restore
 dotnet reportgenerator "-reports:TestResults/**/coverage.cobertura.xml" "-targetdir:TestResults/coverage" "-reporttypes:Cobertura"
 dotnet run eng/CoverageGate.cs -- TestResults/coverage/Cobertura.xml SharpVault.Application=80 SharpVault.Infrastructure=80 SharpVault.Authentication=90 SharpVault.Domain.Encryption=95 SharpVault.Infrastructure.Encryption=95 SharpVault.PasswordGeneration=95

@@ -5,10 +5,16 @@ using Microsoft.AspNetCore.Components.Authorization;
 using SharpVault.Dtos.Users;
 using SharpVault.UI.Shared.Services.Auth;
 using SharpVault.UI.Shared.Services.Clients;
+using SharpVault.UI.Shared.Services.Clipboard;
+using SharpVault.UI.Shared.Services.Idle;
 
 namespace SharpVault.UI.Shared.Services.Users;
 
-public sealed class CurrentUserAccessor(IMeApiClient client, AuthenticationStateProvider authenticationState) : ICurrentUserAccessor
+public sealed class CurrentUserAccessor(
+    IMeApiClient client,
+    AuthenticationStateProvider authenticationState,
+    IdleTimeoutState idleTimeout,
+    VaultUiSettings settings) : ICurrentUserAccessor
 {
     private readonly Lock _gate = new();
     private string? _key;
@@ -72,12 +78,31 @@ public sealed class CurrentUserAccessor(IMeApiClient client, AuthenticationState
         {
             var response = await client.GetCurrentUserAsync(CancellationToken.None);
             Complete(completion, response);
+            await ApplyStoredTimeoutsAsync(response);
             completion.SetResult(response);
         }
         catch (Exception exception)
         {
             Complete(completion, null);
             completion.SetException(exception);
+        }
+    }
+
+    private async Task ApplyStoredTimeoutsAsync(ApiResponse<CurrentUserDto> response)
+    {
+        if (response is not { Status: ApiCallStatus.Success, Value: { } user })
+        {
+            return;
+        }
+
+        if (user.IdleLockTimeoutSeconds is { } idleSeconds)
+        {
+            await idleTimeout.ApplyAsync(TimeSpan.FromSeconds(idleSeconds));
+        }
+
+        if (user.ClipboardClearSeconds is { } clipboardSeconds)
+        {
+            settings.ApplyClipboardClearDelay(TimeSpan.FromSeconds(clipboardSeconds));
         }
     }
 

@@ -1,6 +1,19 @@
+@inject TimeProvider Time
+
 <SvDialog IdPrefix="@IdPrefix" Title="@Title" Open="@Open" Busy="@Busy" OnCancel="@OnCancel">
     <ChildContent>
         <SvStack Spacing="3">
+            @if (Mode == LockDialogMode.Lock)
+            {
+                <SvRadioGroup Id="@($"{IdPrefix}-when")" TValue="LockTiming?" Value="@_timing" ValueChanged="@SetTiming">
+                    <SvRadio Id="@($"{IdPrefix}-when-now")" TValue="LockTiming?" Value="LockTiming.Now">Now</SvRadio>
+                    <SvRadio Id="@($"{IdPrefix}-when-scheduled")" TValue="LockTiming?" Value="LockTiming.Scheduled">At a time</SvRadio>
+                </SvRadioGroup>
+                @if (_timing == LockTiming.Scheduled)
+                {
+                    <SvTextField Id="@($"{IdPrefix}-lock-at")" Label="Lock at (UTC)" Value="@_lockAtText" ValueChanged="@SetLockAtText" Disabled="@Busy" HelperText="@LockAtHelp" />
+                }
+            }
             <SvSelect Id="@($"{IdPrefix}-category")" Label="Reason category" Options="@ReasonCategoryLabels.Options" Value="@_category.ToString()" ValueChanged="@SetCategory" Disabled="@Busy" />
             <SvTextField Id="@($"{IdPrefix}-reason")" Label="Reason" Value="@_reason" ValueChanged="@SetReason" Lines="3" MaxLength="@AdminReasonRules.MaxLength" Required="true" Disabled="@Busy" HelperText="@ReasonHelp" />
         </SvStack>
@@ -14,17 +27,26 @@
 @code {
     private const string LockPrefix = "user-lock-dialog";
     private const string UnlockPrefix = "user-unlock-dialog";
+    private const string CancelPrefix = "user-cancel-lock-dialog";
     private const string ReasonHelp = "Say why, in at least 20 characters. The reason is kept in the audit log.";
 
     private ReasonCategoryDto _category = ReasonCategoryDto.Other;
     private string _reason = string.Empty;
+    private LockTiming _timing = LockTiming.Now;
+    private string _lockAtText = string.Empty;
     private bool _wasOpen;
+
+    private enum LockTiming
+    {
+        Now,
+        Scheduled,
+    }
 
     [Parameter]
     public bool Open { get; set; }
 
     [Parameter]
-    public bool Unlock { get; set; }
+    public LockDialogMode Mode { get; set; }
 
     [Parameter]
     public bool Busy { get; set; }
@@ -33,20 +55,43 @@
     public ReasonCategoryDto? InitialCategory { get; set; }
 
     [Parameter]
-    public EventCallback<LockUserRequestDto> OnConfirm { get; set; }
+    public EventCallback<LockDialogResult> OnConfirm { get; set; }
 
     [Parameter]
     public EventCallback OnCancel { get; set; }
 
-    private string IdPrefix => Unlock ? UnlockPrefix : LockPrefix;
+    private string IdPrefix => Mode switch
+    {
+        LockDialogMode.Unlock => UnlockPrefix,
+        LockDialogMode.CancelSchedule => CancelPrefix,
+        _ => LockPrefix,
+    };
 
-    private string Title => Unlock ? "Unlock user" : "Lock user";
+    private string Title => Mode switch
+    {
+        LockDialogMode.Unlock => "Unlock user",
+        LockDialogMode.CancelSchedule => "Cancel scheduled lock",
+        _ => "Lock user",
+    };
 
-    private string ConfirmText => Unlock ? "Unlock" : "Lock";
+    private string ConfirmText => Mode switch
+    {
+        LockDialogMode.Unlock => "Unlock",
+        LockDialogMode.CancelSchedule => "Cancel lock",
+        _ => "Lock",
+    };
 
-    private SvButtonVariant ConfirmVariant => Unlock ? SvButtonVariant.Primary : SvButtonVariant.Danger;
+    private SvButtonVariant ConfirmVariant => Mode == LockDialogMode.Lock ? SvButtonVariant.Danger : SvButtonVariant.Primary;
 
-    private bool CanSubmit => AdminReasonRules.IsValid(_reason) && Enum.IsDefined(_category) && !Busy;
+    private bool IsScheduled => Mode == LockDialogMode.Lock && _timing == LockTiming.Scheduled;
+
+    private string LockAtHelp => string.IsNullOrEmpty(_lockAtText) ? LockAtInput.HelperText : LockAtInput.ProblemOf(_lockAtText, Time.GetUtcNow()) ?? LockAtInput.HelperText;
+
+    private bool CanSubmit =>
+        AdminReasonRules.IsValid(_reason)
+        && Enum.IsDefined(_category)
+        && !Busy
+        && (!IsScheduled || LockAtInput.ProblemOf(_lockAtText, Time.GetUtcNow()) is null);
 
     protected override void OnParametersSet()
     {
@@ -54,10 +99,22 @@
         {
             _category = InitialCategory ?? ReasonCategoryDto.Other;
             _reason = string.Empty;
+            _timing = _category == ReasonCategoryDto.LeftCompany ? LockTiming.Scheduled : LockTiming.Now;
+            _lockAtText = string.Empty;
         }
 
         _wasOpen = Open;
     }
+
+    private void SetTiming(LockTiming? timing)
+    {
+        if (timing is { } chosen)
+        {
+            _timing = chosen;
+        }
+    }
+
+    private void SetLockAtText(string value) => _lockAtText = value;
 
     private void SetCategory(string value)
     {
@@ -69,8 +126,11 @@
 
     private void SetReason(string value) => _reason = value;
 
-    private Task HandleConfirmAsync() =>
-        CanSubmit ? OnConfirm.InvokeAsync(new LockUserRequestDto { Category = _category, Reason = _reason.Trim() }) : Task.CompletedTask;
+    private Task HandleConfirmAsync() => CanSubmit ? OnConfirm.InvokeAsync(new LockDialogResult(BuildRequest(), ScheduledAt())) : Task.CompletedTask;
+
+    private LockUserRequestDto BuildRequest() => new() { Category = _category, Reason = _reason.Trim() };
+
+    private DateTimeOffset? ScheduledAt() => IsScheduled && LockAtInput.TryParse(_lockAtText, out var lockAt) ? lockAt : null;
 
     private Task HandleCancelAsync() => OnCancel.InvokeAsync();
 }

@@ -7,10 +7,10 @@ using Microsoft.Extensions.Logging;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Application.Common.Models;
 using SharpVault.Application.Features.OneTimeLinks.Common;
+using SharpVault.Application.Features.Users.Common;
 using SharpVault.Application.Features.Vault.Common;
 using SharpVault.Domain.Audit;
 using SharpVault.Domain.OneTimeLinks;
-using SharpVault.Domain.Users;
 using SharpVault.Dtos.OneTimeLinks;
 
 namespace SharpVault.Application.Features.OneTimeLinks.Commands;
@@ -51,13 +51,13 @@ public sealed partial class OpenOneTimeLinkCommandHandler(
 
         var now = timeProvider.GetUtcNow();
         var stored = await links.GetAsync(request.LinkId, cancellationToken);
-        if (stored is null || stored.Value.ExpiresAt <= now)
+        if (stored is null || stored.Value.ExpiresAt <= now || stored.Value.CreatedAt + settings.MaxLifetime <= now)
         {
             return Result<OneTimeLinkPayloadDto>.NotFound();
         }
 
         var creator = await users.GetAsync(stored.Value.CreatorId, cancellationToken);
-        if (creator is null || creator.Value.Status != UserStatus.Active)
+        if (creator is null || UserLockRules.IsLockedAt(creator.Value.Status, creator.Value.ScheduledLockAt, now))
         {
             return Result<OneTimeLinkPayloadDto>.NotFound();
         }

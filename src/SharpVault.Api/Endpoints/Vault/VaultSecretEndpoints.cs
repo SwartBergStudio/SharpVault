@@ -66,7 +66,7 @@ public static class VaultSecretEndpoints
             .ProducesVaultProblems(itemRoute: true, concurrent: true);
 
         group.MapPost(ApiRoutes.VaultSecretReveal, RevealSecretAsync)
-            .RequireRateLimiting(RateLimitPolicies.Reveal)
+            .RequireRevealLimits()
             .WithName("Vault_RevealSecret")
             .WithSummary("Reveal a secret value or notes.")
             .WithDescription("Decrypts the value or the notes of a secret and writes an audit entry before returning it.")

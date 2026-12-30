@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SharpVault.Application.Common.Diagnostics;
 using SharpVault.Application.Features.Vault.RecycleBin;
 
 namespace SharpVault.Infrastructure.Maintenance;
@@ -12,7 +13,8 @@ public sealed partial class RecycleBinPurgeService(
     IRecycleBinPurger purger,
     IOptions<RecycleBinPurgeOptions> options,
     TimeProvider timeProvider,
-    ILogger<RecycleBinPurgeService> logger) : BackgroundService
+    ILogger<RecycleBinPurgeService> logger,
+    SharpVaultMetrics metrics) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -43,9 +45,11 @@ public sealed partial class RecycleBinPurgeService(
         try
         {
             await purger.PurgeExpiredAsync(cancellationToken);
+            metrics.JobRunCompleted(BackgroundJobNames.RecycleBinPurge);
         }
         catch (Exception exception) when (!(exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
+            metrics.JobRunFailed(BackgroundJobNames.RecycleBinPurge);
             LogPurgeFailed(logger, exception.GetType().Name);
         }
     }

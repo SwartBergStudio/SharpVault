@@ -315,13 +315,14 @@ public sealed partial class UserProvisioningTests(ApiTestFactory factory) : ApiS
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        Assert.Equal(5, StorageRequests.Count);
-        Assert.All(StorageRequests.Requests, request =>
+        var userReads = StorageRequests.Requests.Where(request => request.Path.Contains("Users(", StringComparison.Ordinal)).ToList();
+        Assert.Equal(5, userReads.Count);
+        Assert.All(userReads, request =>
         {
             Assert.Equal("GET", request.Method);
             Assert.False(request.IsEntityQuery);
-            Assert.Contains("Users(", request.Path, StringComparison.Ordinal);
         });
+        SettingsReadAssertions.AssertOnlySettingsReads(StorageRequests.Requests.Except(userReads).ToList());
     }
 
     [Fact]

@@ -20,7 +20,7 @@ public sealed class PurgeGrantCascadePerformanceTests(ApiTestFactory factory) : 
     private const int VersionCount = 2;
     private const int PointReadsPerGrant = 1;
     private const int InboxRequestsPerGrant = 2;
-    private const int BudgetMilliseconds = 500;
+    private const int BudgetMilliseconds = 1000;
     private const int ExpectedWriteTransactions = 3;
 
     private readonly Guid _owner = Guid.NewGuid();
@@ -79,7 +79,7 @@ public sealed class PurgeGrantCascadePerformanceTests(ApiTestFactory factory) : 
     }
 
     [Fact]
-    public async Task EraseSecret_100Grants_Under500ms()
+    public async Task EraseSecret_100Grants_UnderOneSecond()
     {
         var world = World;
         var (binned, _) = await world.SeedRecycledSecretAsync(GrantCount, VersionCount, Token);

@@ -30,7 +30,7 @@ public sealed class RecycleBinPurgeTests(ApiTestFactory factory) : VaultFunction
     private const int UserPageSize = 100;
 
     private static readonly TimeSpan JustUnderRetention = VaultLimits.RecycleBinRetention - TimeSpan.FromHours(1);
-    private static readonly TimeSpan JustOverRetention = VaultLimits.RecycleBinRetention + TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan JustOverRetention = VaultLimits.RecycleBinRetention + TimeSpan.FromMinutes(5);
 
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
 
@@ -454,5 +454,12 @@ public sealed class RecycleBinPurgeTests(ApiTestFactory factory) : VaultFunction
         }
 
         public Task<IReadOnlyList<User>> ListAdminsAsync(int limit, CancellationToken cancellationToken) => inner.ListAdminsAsync(limit, cancellationToken);
+
+        public Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(
+            IReadOnlyCollection<Guid> userIds,
+            CancellationToken cancellationToken) => inner.GetDisplayNamesAsync(userIds, cancellationToken);
+
+        public Task<IReadOnlyDictionary<Guid, string>> ListDisplayNamesAsync(int maxPages, CancellationToken cancellationToken) =>
+            inner.ListDisplayNamesAsync(maxPages, cancellationToken);
     }
 }

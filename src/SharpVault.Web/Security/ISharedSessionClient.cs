@@ -7,7 +7,7 @@ namespace SharpVault.Web.Security;
 
 public interface ISharedSessionClient
 {
-    Task<SharedSessionState> CheckAsync(ClaimsPrincipal principal, CancellationToken cancellationToken);
+    Task<SharedSessionCheck> CheckAsync(ClaimsPrincipal principal, CancellationToken cancellationToken);
 
-    Task RevokeAsync(ClaimsPrincipal principal, CancellationToken cancellationToken);
+    Task<SharedRevokeOutcome> RevokeAsync(ClaimsPrincipal principal, HeldAccessToken held, CancellationToken cancellationToken);
 }

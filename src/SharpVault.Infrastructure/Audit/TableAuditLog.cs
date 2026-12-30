@@ -1,7 +1,9 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
+using Azure;
 using Azure.Data.Tables;
+using Azure.Data.Tables.Models;
 using Mapster;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Domain.Audit;
@@ -18,11 +20,25 @@ public sealed class TableAuditLog(TableServiceClient tableServiceClient) : IAudi
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        await _table.AddEntityAsync(entry.Adapt<AuditLogTableEntity>(), cancellationToken);
+        await AddOnceAsync(_table, entry.Adapt<AuditLogTableEntity>(), cancellationToken);
 
         if (entry.OwnerId is not null && entry.SecretId is not null)
         {
-            await _secretIndex.AddEntityAsync(entry.Adapt<SecretAuditLogTableEntity>(), cancellationToken);
+            await AddOnceAsync(_secretIndex, entry.Adapt<SecretAuditLogTableEntity>(), cancellationToken);
+        }
+    }
+
+    private static async Task AddOnceAsync<TEntity>(TableClient table, TEntity entity, CancellationToken cancellationToken)
+        where TEntity : ITableEntity
+    {
+        var attempt = new WriteAttempt();
+        try
+        {
+            using var scope = attempt.Track();
+            await table.AddEntityAsync(entity, cancellationToken);
+        }
+        catch (RequestFailedException exception) when (attempt.WasResent && exception.ErrorCode == TableErrorCode.EntityAlreadyExists)
+        {
         }
     }
 }

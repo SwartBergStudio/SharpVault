@@ -31,12 +31,15 @@ public static class EncryptionRegistration
         }
         else
         {
+            builder.Services.AddSingleton<KeyVaultHealthState>();
             builder.Services.AddSingleton<IKeyVaultCryptographyClientFactory>(_ =>
                 new KeyVaultCryptographyClientFactory(new DefaultAzureCredential(), KeyVaultCryptographyClientFactory.CreateOptions()));
             builder.Services.AddSingleton<IKeyWrapProvider, KeyVaultKeyWrapProvider>();
+            builder.Services.AddHealthChecks().AddCheck<KeyVaultHealthCheck>(KeyVaultHealthCheck.CheckName);
         }
 
         builder.Services.AddSingleton<IEnvelopeEncryptor, EnvelopeEncryptor>();
+        builder.Services.AddSingleton<IWrappingKeyProbe, WrappingKeyProbe>();
         builder.Services.AddHostedService<KeyWrapProviderStartupCheck>();
         return builder;
     }

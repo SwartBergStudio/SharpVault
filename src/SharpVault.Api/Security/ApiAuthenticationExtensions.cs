@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.Identity.Web;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Application.Features.OneTimeLinks.Common;
+using SharpVault.Application.Features.Settings.Common;
 using SharpVault.Application.Features.Tenancy;
 using SharpVault.Application.Features.Users.Access;
 using SharpVault.Authentication.Identity;
@@ -72,6 +73,10 @@ public static class ApiAuthenticationExtensions
         builder.Services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, LinkGatewayAuthenticationHandler>(LinkGatewayDefaults.Scheme, _ => { });
         builder.Services.AddSingleton<IValidateOptions<OneTimeLinkOptions>, OneTimeLinkGatewayRequirementValidator>();
+        builder.Services.AddOptions<SessionTimeoutOptions>()
+            .Bind(builder.Configuration.GetSection(SessionTimeoutOptions.SectionName))
+            .ValidateOnStart();
+        builder.Services.AddSingleton<IOneTimeLinkAvailability, WebGatewayLinkAvailability>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<ClientAddressResolver>();
         builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();

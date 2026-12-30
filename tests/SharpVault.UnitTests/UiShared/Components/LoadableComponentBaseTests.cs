@@ -153,10 +153,10 @@ public sealed class LoadableComponentBaseTests : MudTestContext
     [InlineData(ApiCallStatus.Invalid)]
     public void Load_ConflictOrInvalid_ShowsTheGenericTextWithoutServerDetail(ApiCallStatus status)
     {
-        var cut = RenderHost(Returns(new ApiResponse<string>(status, null, "server detail 4711")));
+        var cut = RenderHost(Returns(new ApiResponse<string>(status, null, "server detail zq-row-key")));
 
         Assert.Contains(LoadableComponentBase<string>.GenericErrorText, cut.Find("#probe-error").TextContent, StringComparison.Ordinal);
-        Assert.DoesNotContain("4711", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("zq-row-key", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -264,7 +264,7 @@ public sealed class AccessPerformanceTests(ApiTestFactory factory) : BaseIntegra
         var stored = await UserRows.GetAsync(GetUsersTable(), TestUsers.LockedUser.ObjectId, cancellationToken);
         Assert.NotNull(stored);
         Assert.Equal(UserRows.LockedStatus, stored[UserColumns.Status]);
-        Assert.Equal(0, GetAuditRowCountOrZero());
+        Assert.Equal(1, GetAuditRowCountOrZero());
     }
 
     [Fact]

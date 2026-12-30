@@ -13,6 +13,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry.Logs;
 using SharpVault.Api.Security;
+using SharpVault.Application.Common.Interfaces;
 using SharpVault.Authentication.Local;
 using SharpVault.Infrastructure.Encryption;
 using SharpVault.Infrastructure.Storage;
@@ -90,6 +91,7 @@ public sealed class LocalApiTestFactory : WebApplicationFactory<Program>, IAsync
             await StorageAdminClient.CreateTableIfNotExistsAsync(name, cancellationToken);
         }
 
+        Services.GetRequiredService<ISettingsProvider>().Invalidate();
         await RunSeederAsync(cancellationToken);
     }
 
@@ -108,6 +110,8 @@ public sealed class LocalApiTestFactory : WebApplicationFactory<Program>, IAsync
         builder.UseSetting("LocalAuth:KeyFilePath", LocalKeyFile.Path);
         builder.UseSetting("UserAccess:CacheTtl", "00:00:00");
         builder.UseSetting("RecycleBinPurge:Enabled", "false");
+        builder.UseSetting("ScheduledLocks:Enabled", "false");
+        builder.UseSetting("KeyRewrap:Enabled", "false");
         builder.UseSetting("Transfers:Enabled", "false");
         builder.UseSetting("VaultRateLimits:RequestsPerMinute", "100000");
         builder.UseSetting("VaultRateLimits:RevealsPerMinute", "100000");

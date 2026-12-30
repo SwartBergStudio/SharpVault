@@ -10,6 +10,8 @@ namespace SharpVault.Infrastructure.Encryption;
 public static class EncryptionSettingsGuard
 {
     public const int MinimumDevelopmentKeyMaterialLength = 32;
+    public static readonly TimeSpan MinimumKeyVaultRefreshInterval = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan MaximumKeyVaultRefreshInterval = TimeSpan.FromHours(24);
 
     public static bool TryResolveProvider(
         EncryptionOptions options,
@@ -47,6 +49,12 @@ public static class EncryptionSettingsGuard
             return false;
         }
 
+        if (kind == KeyWrapProviderKind.KeyVault && !IsKeyVaultRefreshIntervalInRange(options.KeyVaultRefreshInterval))
+        {
+            error = EncryptionMessages.KeyVaultRefreshIntervalInvalid;
+            return false;
+        }
+
         if (kind == KeyWrapProviderKind.Development
             && (options.DevelopmentKeyMaterial?.Trim().Length ?? 0) < MinimumDevelopmentKeyMaterialLength)
         {
@@ -57,6 +65,9 @@ public static class EncryptionSettingsGuard
         error = null;
         return true;
     }
+
+    private static bool IsKeyVaultRefreshIntervalInRange(TimeSpan interval) =>
+        interval >= MinimumKeyVaultRefreshInterval && interval <= MaximumKeyVaultRefreshInterval;
 
     public static KeyWrapProviderKind ResolveProvider(EncryptionOptions options, IHostEnvironment environment)
     {

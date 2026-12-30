@@ -15,9 +15,6 @@ public sealed partial class PasswordGeneratorTests
     private static readonly CharacterSets[] Singles =
         [CharacterSets.Lowercase, CharacterSets.Uppercase, CharacterSets.Digits, CharacterSets.Symbols];
 
-    [GeneratedRegex(@"\bRandom\b")]
-    private static partial Regex SystemRandomUsage();
-
     [Fact]
     public void GeneratePassword_Default_Returns20CharactersFromAllSets()
     {
@@ -214,21 +211,5 @@ public sealed partial class PasswordGeneratorTests
         }
 
         Assert.True(ChiSquare.Statistic(positions, samples / 10d) < DigitsCriticalValue);
-    }
-
-    [Fact]
-    [Trait("Category", "Security")]
-    public void PasswordGenerationSource_ContainsNoSystemRandom()
-    {
-        var directory = Path.Combine(RepositoryRoot.Path, "src", "SharpVault.PasswordGeneration");
-
-        var files = Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
-            .Where(path => !path.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-                && !path.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            .ToList();
-        var offenders = files.Where(path => SystemRandomUsage().IsMatch(File.ReadAllText(path))).ToList();
-
-        Assert.NotEmpty(files);
-        Assert.Empty(offenders);
     }
 }

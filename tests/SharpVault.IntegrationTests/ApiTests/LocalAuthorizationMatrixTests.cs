@@ -92,7 +92,7 @@ public sealed class LocalAuthorizationMatrixTests(LocalApiTestFactory factory) :
         foreach (var user in document.RootElement.GetProperty("users").EnumerateArray())
         {
             var names = user.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal);
-            Assert.Equal(["displayName", "email", "lastSignInAt", "status", "userId"], names);
+            Assert.Equal(["displayName", "email", "lastSignInAt", "scheduledLockAt", "scheduledLockId", "status", "userId"], names);
         }
     }
 

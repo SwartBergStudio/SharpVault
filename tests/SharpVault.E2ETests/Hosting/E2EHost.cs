@@ -10,7 +10,7 @@ namespace SharpVault.E2ETests.Hosting;
 
 public class E2EHost : IAsyncLifetime
 {
-    public const string AzuriteImage = "mcr.microsoft.com/azure-storage/azurite:3.35.0";
+    public const string AzuriteImage = "mcr.microsoft.com/azure-storage/azurite:3.37.0";
     public const int ViewportWidth = 1920;
     public const int ViewportHeight = 1080;
     public const string ChromeChannel = "chrome";
@@ -38,6 +38,8 @@ public class E2EHost : IAsyncLifetime
         "DirectorySearchesPerMinute",
         "AdminActionsPerMinute",
         "OneTimeLinkOpensPerMinute",
+        "AuditSearchesPerMinute",
+        "AuditExportsPerMinute",
     ];
 
     private readonly AzuriteContainer _azurite = new AzuriteBuilder(AzuriteImage).WithInMemoryPersistence().Build();

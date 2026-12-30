@@ -2,6 +2,7 @@
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
 using System.Reflection;
+using SharpVault.Application.Features.Audit.Common;
 using SharpVault.Application.Features.OneTimeLinks.Common;
 using SharpVault.Application.Features.Sharing.Common;
 using SharpVault.Application.Features.Sharing.SharedItems.Queries;
@@ -9,6 +10,7 @@ using SharpVault.Application.Features.Transfers.Queries;
 using SharpVault.Application.Features.Users.Queries;
 using SharpVault.Application.Features.Vault.RecycleBin.Queries;
 using SharpVault.Application.Features.Vault.Secrets.Queries;
+using SharpVault.UI.Shared.Components.Audit;
 using SharpVault.UI.Shared.Components.Sharing;
 using SharpVault.UI.Shared.Components.Transfers;
 using SharpVault.UI.Shared.Components.Users;
@@ -32,6 +34,7 @@ public sealed class PageSizeContractTests
         [$"{nameof(SharedWithMeView)}.{nameof(SharedWithMeView.PageSize)}"] = ListSharedItemsQuery.MaxPageSize,
         [$"{nameof(SharedFiledPanel)}.{nameof(SharedFiledPanel.PageSize)}"] = ListSharedItemsQuery.MaxPageSize,
         [$"{nameof(SharedFolderView)}.{nameof(SharedFolderView.PageSize)}"] = SharingLimits.MaxPageSize,
+        [$"{nameof(AuditLogView)}.{nameof(AuditLogView.PageSize)}"] = AuditLimits.MaxPageSize,
         [$"{nameof(OneTimeLinkUiLimits)}.{nameof(OneTimeLinkUiLimits.PageSize)}"] = OneTimeLinkLimits.MaxPageSize,
     };
 

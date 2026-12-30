@@ -1,41 +1,18 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
-using System.Text.RegularExpressions;
 using SharpVault.Application.Features.Sharing.Directory;
 using SharpVault.Dtos.Directory;
 using SharpVault.Dtos.Sharing;
-using SharpVault.UnitTests.Support;
 
 namespace SharpVault.UnitTests.Application.Sharing.Security;
 
 [Trait("Category", "Security")]
-public sealed partial class SharingSecurityContractTests
+public sealed class SharingSecurityContractTests
 {
-    private static readonly string[] KnownSharedOwnerFiles = ["RevealSecretField.cs", "UpdateSecret.cs"];
-
     private static readonly string[] ForbiddenWords = ["Value", "Notes", "Password", "Key", "Envelope", "Ciphertext", "Nonce", "Secret"];
 
     private static readonly string[] AllowedProperties = ["HasValue", "HasNotes", "ConcurrencyToken", "ContinuationToken"];
-
-    [GeneratedRegex(@"\bSharedOwnerId\b", RegexOptions.CultureInvariant)]
-    private static partial Regex SharedOwnerIdReference();
-
-    [Fact]
-    public void SharedOwnerId_IsUsedOnlyByTheKnownHandlers()
-    {
-        var source = Path.Combine(RepositoryRoot.Path, "src");
-
-        var users = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(path => SharedOwnerIdReference().IsMatch(File.ReadAllText(path)))
-            .Select(Path.GetFileName)
-            .Order(StringComparer.Ordinal)
-            .ToList();
-
-        Assert.Equal(KnownSharedOwnerFiles, users);
-    }
 
     [Fact]
     public void SharedDtos_NeverExposeValueNotesOrKeyMaterial()

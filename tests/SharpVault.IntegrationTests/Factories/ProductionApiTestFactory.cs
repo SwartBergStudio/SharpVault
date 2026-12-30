@@ -30,13 +30,18 @@ public sealed class ProductionApiTestFactory : WebApplicationFactory<Program>
             AllowAutoRedirect = false,
         });
 
+    private static readonly Type[] StorageStartupChecks = [typeof(TableStorageInitializer), typeof(RestoreMarkerStartupCheck)];
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(Environments.Production);
+        builder.UseSetting("AllowedHosts", "localhost");
+        builder.UseSetting("ForwardedHeaders:Enabled", "false");
         builder.UseSetting($"ConnectionStrings:{TableStorageConnection.Name}", ServiceUri);
         TestIdentityProvider.ApplyApiSettings(builder);
         builder.UseSetting($"{EncryptionOptions.SectionName}:{nameof(EncryptionOptions.KeyVaultKeyId)}", KeyVaultKeyId);
         builder.UseSetting("RecycleBinPurge:Enabled", "false");
+        builder.UseSetting("KeyRewrap:Enabled", "false");
         builder.UseSetting("Transfers:Enabled", "false");
         builder.UseSetting("VaultRateLimits:RequestsPerMinute", "100000");
         builder.UseSetting("VaultRateLimits:RevealsPerMinute", "100000");
@@ -52,12 +57,14 @@ public sealed class ProductionApiTestFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             TestIdentityProvider.ConfigureApi(services);
-            var initializer = services.FirstOrDefault(descriptor =>
-                descriptor.ServiceType == typeof(IHostedService)
-                && descriptor.ImplementationType == typeof(TableStorageInitializer));
-            if (initializer is not null)
+            var storageStartupChecks = services
+                .Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
+                    && descriptor.ImplementationType is { } implementation
+                    && StorageStartupChecks.Contains(implementation))
+                .ToList();
+            foreach (var check in storageStartupChecks)
             {
-                services.Remove(initializer);
+                services.Remove(check);
             }
         });
     }

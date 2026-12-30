@@ -57,7 +57,7 @@ public sealed class ApiSharedSessionClientTests
     {
         var client = CreateClient(_ => Response((HttpStatusCode)status, body));
 
-        var state = await client.CheckAsync(Principal(), TestContext.Current.CancellationToken);
+        var state = (await client.CheckAsync(Principal(), TestContext.Current.CancellationToken)).State;
 
         Assert.Equal(expected, state);
     }
@@ -70,10 +70,21 @@ public sealed class ApiSharedSessionClientTests
         var handler = new StubHandler(_ => Response(HttpStatusCode.OK, "{\"isActive\":true}"));
         var client = new ApiSharedSessionClient(new HttpClient(handler) { BaseAddress = new Uri(BaseAddress) }, _tokens, _logger);
 
-        var state = await client.CheckAsync(Principal(), TestContext.Current.CancellationToken);
+        var state = (await client.CheckAsync(Principal(), TestContext.Current.CancellationToken)).State;
 
         Assert.Equal(SharedSessionState.Unknown, state);
         Assert.Equal(0, handler.Calls);
+    }
+
+    [Fact]
+    public async Task SharedSessionClient_MissingIdleValue_IsNull()
+    {
+        var client = CreateClient(_ => Response(HttpStatusCode.OK, "{\"isActive\":true}"));
+
+        var check = await client.CheckAsync(Principal(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(SharedSessionState.Active, check.State);
+        Assert.Null(check.IdleLockTimeout);
     }
 
     [Fact]
@@ -82,7 +93,7 @@ public sealed class ApiSharedSessionClientTests
         var handler = new StubHandler(_ => Response(HttpStatusCode.OK, "{\"isActive\":true}"));
         var client = new ApiSharedSessionClient(new HttpClient(handler) { BaseAddress = new Uri(BaseAddress) }, _tokens, _logger);
 
-        var state = await client.CheckAsync(new ClaimsPrincipal(new ClaimsIdentity()), TestContext.Current.CancellationToken);
+        var state = (await client.CheckAsync(new ClaimsPrincipal(new ClaimsIdentity()), TestContext.Current.CancellationToken)).State;
 
         Assert.Equal(SharedSessionState.Unknown, state);
         Assert.Equal(0, handler.Calls);
@@ -93,7 +104,7 @@ public sealed class ApiSharedSessionClientTests
     {
         var client = CreateClient(_ => throw new HttpRequestException("The network is down."));
 
-        var state = await client.CheckAsync(Principal(), TestContext.Current.CancellationToken);
+        var state = (await client.CheckAsync(Principal(), TestContext.Current.CancellationToken)).State;
 
         Assert.Equal(SharedSessionState.Unknown, state);
     }
@@ -129,8 +140,8 @@ public sealed class ApiSharedSessionClientTests
         var failing = CreateClient(_ => throw new HttpRequestException("The network is down."));
         var refused = CreateClient(_ => Response(HttpStatusCode.InternalServerError, string.Empty));
 
-        await failing.RevokeAsync(Principal(), TestContext.Current.CancellationToken);
-        await refused.RevokeAsync(Principal(), TestContext.Current.CancellationToken);
+        await failing.RevokeAsync(Principal(), new HeldAccessToken(), TestContext.Current.CancellationToken);
+        await refused.RevokeAsync(Principal(), new HeldAccessToken(), TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -139,7 +150,7 @@ public sealed class ApiSharedSessionClientTests
         var handler = new StubHandler(_ => Response(HttpStatusCode.OK, "{\"isActive\":false}"));
         var client = new ApiSharedSessionClient(new HttpClient(handler) { BaseAddress = new Uri(BaseAddress) }, _tokens, _logger);
 
-        await client.RevokeAsync(Principal(), TestContext.Current.CancellationToken);
+        await client.RevokeAsync(Principal(), new HeldAccessToken(), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpMethod.Post, handler.LastMethod);
         Assert.EndsWith(RevokePath, handler.LastUri?.ToString() ?? string.Empty, StringComparison.Ordinal);
@@ -176,7 +187,7 @@ public sealed class ApiSharedSessionClientTests
         });
         var client = new ApiSharedSessionClient(new HttpClient(handler) { BaseAddress = new Uri(BaseAddress) }, _tokens, _logger);
 
-        await client.RevokeAsync(principal, TestContext.Current.CancellationToken);
+        await client.RevokeAsync(principal, new HeldAccessToken(), TestContext.Current.CancellationToken);
 
         Assert.Same(principal, seen);
     }
@@ -188,7 +199,7 @@ public sealed class ApiSharedSessionClientTests
         var refused = CreateClient(_ => Response((HttpStatusCode)ServerErrorStatus, SessionIdValue));
 
         await failing.CheckAsync(Principal(), TestContext.Current.CancellationToken);
-        await refused.RevokeAsync(Principal(), TestContext.Current.CancellationToken);
+        await refused.RevokeAsync(Principal(), new HeldAccessToken(), TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(SessionIdValue, _logger.Text, StringComparison.Ordinal);
         Assert.DoesNotContain(BearerValue, _logger.Text, StringComparison.Ordinal);

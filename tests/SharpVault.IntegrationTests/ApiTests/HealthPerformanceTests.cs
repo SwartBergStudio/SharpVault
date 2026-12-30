@@ -14,7 +14,7 @@ namespace SharpVault.IntegrationTests.ApiTests;
 public sealed class HealthPerformanceTests(ApiTestFactory factory) : BaseIntegrationTest(factory)
 {
     private const int MaxColdBurstStorageCalls = 3;
-    private const int ExistingTablesListCount = 1;
+    private const int StartupCallsWithExistingTables = 2;
 
     private static readonly TimeSpan FirstUncachedBudget = TimeSpan.FromMilliseconds(1000);
     private static readonly TimeSpan CachedBudget = TimeSpan.FromMilliseconds(100);
@@ -126,7 +126,7 @@ public sealed class HealthPerformanceTests(ApiTestFactory factory) : BaseIntegra
         var elapsed = Stopwatch.GetElapsedTime(started);
 
         Assert.True(elapsed < TimeSpan.FromSeconds(5), $"Host start took {elapsed.TotalMilliseconds:F0} ms");
-        Assert.Equal(ExistingTablesListCount, StorageRequests.Count);
+        Assert.Equal(StartupCallsWithExistingTables, StorageRequests.Count);
         Assert.All(StorageRequests.Requests, request =>
         {
             Assert.Equal("GET", request.Method);

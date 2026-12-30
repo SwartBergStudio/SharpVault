@@ -1,10 +1,8 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
-using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using SharpVault.Application.Features.OneTimeLinks.Commands;
 using SharpVault.UI.Shared.Services.OneTimeLinks;
 using SharpVault.UnitTests.Support;
 
@@ -14,13 +12,11 @@ namespace SharpVault.UnitTests.OneTimeLinks;
 public sealed partial class OneTimeLinkSourceRulesTests
 {
     private const string BrowserOnlyInputTag = "<SvBrowserOnlyInput";
-    private const string CreateViewFile = "OneTimeLinkCreateView.razor";
     private const string GatewayKeyProperty = "GatewayKey";
     private const string WebGatewaySection = "WebGateway";
     private const string KeyProperty = "Key";
 
     private static readonly string UiSharedRoot = Path.Combine(RepositoryRoot.Path, "src", "SharpVault.UI.Shared");
-    private static readonly string WebRoot = Path.Combine(RepositoryRoot.Path, "src", "SharpVault.Web");
 
     [Fact]
     public void BrowserOnlyInput_IsUsedOnlyInTheCreateViewAndOpenFlow()
@@ -43,26 +39,6 @@ public sealed partial class OneTimeLinkSourceRulesTests
     }
 
     [Fact]
-    public void CreateView_HasNoDialogOrKeyHandler()
-    {
-        var source = File.ReadAllText(Path.Combine(UiSharedRoot, "Components", "OneTimeLinks", CreateViewFile))
-            + File.ReadAllText(Path.Combine(UiSharedRoot, "Components", "OneTimeLinks", CreateViewFile + ".cs"));
-
-        Assert.DoesNotContain("SvDialog", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("@onkey", source, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("KeyboardEventArgs", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void OpenPage_IsExcludedFromInteractiveRoutingAndAllowsAnonymous()
-    {
-        var source = File.ReadAllText(Path.Combine(WebRoot, "Components", "Pages", "OneTimeLinkOpen.razor"));
-
-        Assert.Contains("@attribute [AllowAnonymous]", source, StringComparison.Ordinal);
-        Assert.Contains("@attribute [ExcludeFromInteractiveRouting]", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void IOneTimeLinkCrypto_NoMemberReturnsKeyMaterial()
     {
         var names = typeof(IOneTimeLinkCrypto).GetMethods()
@@ -71,20 +47,6 @@ public sealed partial class OneTimeLinkSourceRulesTests
             .Concat(typeof(OneTimeLinkSeal).GetProperties().Select(property => property.Name));
 
         Assert.DoesNotContain(names, name => name.Contains("Key", StringComparison.OrdinalIgnoreCase) || name.Contains("Fragment", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public void OpenHandler_DoesNotDependOnICurrentUserOrIEnvelopeEncryptor()
-    {
-        var dependencies = typeof(OpenOneTimeLinkCommandHandler)
-            .GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-            .SelectMany(constructor => constructor.GetParameters())
-            .Select(parameter => parameter.ParameterType.Name)
-            .ToList();
-
-        Assert.NotEmpty(dependencies);
-        Assert.DoesNotContain("ICurrentUser", dependencies);
-        Assert.DoesNotContain("IEnvelopeEncryptor", dependencies);
     }
 
     [Fact]

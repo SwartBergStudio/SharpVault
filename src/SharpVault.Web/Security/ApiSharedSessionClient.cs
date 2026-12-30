@@ -22,12 +22,14 @@ public sealed partial class ApiSharedSessionClient(
     private const string BearerScheme = "Bearer";
     private const long MaxUnixSeconds = 253402300799;
 
-    public async Task<SharedSessionState> CheckAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
+    private static readonly TimeSpan HeldTokenRenewalTimeout = TimeSpan.FromSeconds(1);
+
+    public async Task<SharedSessionCheck> CheckAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         if (!TryReadReference(principal, out var body))
         {
             LogMalformedClaims(logger);
-            return SharedSessionState.Unknown;
+            return SharedSessionCheck.Unknown;
         }
 
         try
@@ -36,7 +38,7 @@ public sealed partial class ApiSharedSessionClient(
             if (token is not { Kind: ApiAccessTokenKind.Bearer, Value: not null })
             {
                 LogNoBearerToken(logger);
-                return SharedSessionState.Unknown;
+                return SharedSessionCheck.Unknown;
             }
 
             using var request = BuildRequest(HttpMethod.Post, ApiRoutes.MeSessionCheck, body, token.Value, principal);
@@ -50,37 +52,70 @@ public sealed partial class ApiSharedSessionClient(
         catch (Exception exception)
         {
             LogCheckFailed(logger, exception.GetType().Name);
-            return SharedSessionState.Unknown;
+            return SharedSessionCheck.Unknown;
         }
     }
 
-    public async Task RevokeAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
+    public async Task<SharedRevokeOutcome> RevokeAsync(ClaimsPrincipal principal, HeldAccessToken held, CancellationToken cancellationToken)
     {
+        if (!TryReadReference(principal, out var body))
+        {
+            return SharedRevokeOutcome.NotNeeded;
+        }
+
         try
         {
-            if (!TryReadReference(principal, out var body))
-            {
-                return;
-            }
-
-            var token = await tokenProvider.GetAccessTokenAsync(principal, cancellationToken).WaitAsync(cancellationToken);
-            if (token is not { Kind: ApiAccessTokenKind.Bearer, Value: not null })
+            await RenewHeldTokenAsync(principal, held, cancellationToken);
+            if (held.Value is null)
             {
                 LogNoBearerToken(logger);
-                return;
+                return SharedRevokeOutcome.Failed;
             }
 
-            using var request = BuildRequest(HttpMethod.Post, ApiRoutes.MeSessionRevoke, body, token.Value, principal);
+            using var request = BuildRequest(HttpMethod.Post, ApiRoutes.MeSessionRevoke, body, held.Value, principal);
             using var response = await httpClient.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                LogRevokeStatus(logger, (int)response.StatusCode);
-            }
+            return ReadRevokeOutcome(response.StatusCode);
         }
         catch (Exception exception)
         {
             LogRevokeFailed(logger, exception.GetType().Name);
+            return SharedRevokeOutcome.Failed;
         }
+    }
+
+    private async Task RenewHeldTokenAsync(ClaimsPrincipal principal, HeldAccessToken held, CancellationToken cancellationToken)
+    {
+        var patience = held.Value is null ? Timeout.InfiniteTimeSpan : HeldTokenRenewalTimeout;
+        try
+        {
+            var token = await tokenProvider.GetAccessTokenAsync(principal, cancellationToken).WaitAsync(patience, cancellationToken);
+            if (token is { Kind: ApiAccessTokenKind.Bearer, Value: not null })
+            {
+                held.Value = token.Value;
+            }
+        }
+        catch (Exception exception) when (held.Value is not null && !cancellationToken.IsCancellationRequested)
+        {
+            LogTokenRenewalFailed(logger, exception.GetType().Name);
+        }
+    }
+
+    private SharedRevokeOutcome ReadRevokeOutcome(HttpStatusCode status)
+    {
+        if (status is >= HttpStatusCode.OK and < HttpStatusCode.MultipleChoices)
+        {
+            return SharedRevokeOutcome.Revoked;
+        }
+
+        LogRevokeStatus(logger, (int)status);
+        return IsRejection(status) ? SharedRevokeOutcome.Rejected : SharedRevokeOutcome.Failed;
+    }
+
+    private static bool IsRejection(HttpStatusCode status)
+    {
+        var code = (int)status;
+        return code is >= 400 and < 500
+            && status is not (HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests);
     }
 
     private static HttpRequestMessage BuildRequest(HttpMethod method, string route, SessionReferenceRequestDto body, string bearer, ClaimsPrincipal principal)
@@ -94,22 +129,26 @@ public sealed partial class ApiSharedSessionClient(
         return request;
     }
 
-    private async Task<SharedSessionState> ReadCheckAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private async Task<SharedSessionCheck> ReadCheckAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.StatusCode == HttpStatusCode.Forbidden)
         {
-            return SharedSessionState.Forbidden;
+            return new SharedSessionCheck(SharedSessionState.Forbidden, null);
         }
 
         if (response.StatusCode != HttpStatusCode.OK)
         {
             LogCheckStatus(logger, (int)response.StatusCode);
-            return SharedSessionState.Unknown;
+            return SharedSessionCheck.Unknown;
         }
 
         var status = await response.Content.ReadFromJsonAsync<SessionStatusDto>(JsonSerializerOptions.Web, cancellationToken);
-        return status?.IsActive == true ? SharedSessionState.Active : SharedSessionState.Ended;
+        var state = status?.IsActive == true ? SharedSessionState.Active : SharedSessionState.Ended;
+        return new SharedSessionCheck(state, ReadIdleLockTimeout(status));
     }
+
+    private static TimeSpan? ReadIdleLockTimeout(SessionStatusDto? status) =>
+        status?.IdleLockTimeoutSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null;
 
     private static bool TryReadReference(ClaimsPrincipal principal, out SessionReferenceRequestDto body)
     {
@@ -145,6 +184,9 @@ public sealed partial class ApiSharedSessionClient(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Shared session revoke returned status {StatusCode}")]
     private static partial void LogRevokeStatus(ILogger logger, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No new token for the shared session revoke, so the held one is used ({ExceptionType})")]
+    private static partial void LogTokenRenewalFailed(ILogger logger, string exceptionType);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Shared session revoke failed ({ExceptionType})")]
     private static partial void LogRevokeFailed(ILogger logger, string exceptionType);

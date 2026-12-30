@@ -17,9 +17,15 @@ public sealed class UserAccessOptions
 
     public static readonly TimeSpan MaxSignInRecordInterval = TimeSpan.FromHours(24);
 
+    public static readonly TimeSpan MinDeniedAuditInterval = TimeSpan.FromMinutes(1);
+
+    public static readonly TimeSpan MaxDeniedAuditInterval = TimeSpan.FromHours(24);
+
     public TimeSpan CacheTtl { get; set; } = TimeSpan.FromSeconds(5);
 
     public int CacheMaxEntries { get; set; } = 10_000;
 
     public TimeSpan SignInRecordInterval { get; set; } = TimeSpan.FromHours(1);
+
+    public TimeSpan DeniedAuditInterval { get; set; } = TimeSpan.FromMinutes(15);
 }

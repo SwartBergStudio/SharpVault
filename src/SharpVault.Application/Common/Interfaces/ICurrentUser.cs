@@ -13,4 +13,6 @@ public interface ICurrentUser
     string DisplayName { get; }
 
     bool IsAdmin { get; }
+
+    bool IsMember { get; }
 }

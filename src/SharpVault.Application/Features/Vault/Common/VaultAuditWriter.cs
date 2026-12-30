@@ -26,13 +26,6 @@ public sealed partial class VaultAuditWriter(
         return AppendAsync(item, logCancellation: false, cancellationToken);
     }
 
-    public Task WriteManyAsync(IReadOnlyList<VaultAuditItem> items, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-
-        return AppendEveryAsync(items, logCancellation: false, cancellationToken);
-    }
-
     public Task WriteCommittedAsync(VaultAuditItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -52,7 +45,7 @@ public sealed partial class VaultAuditWriter(
         using var timeout = new CancellationTokenSource(VaultLimits.CommittedAuditTimeout, timeProvider);
         try
         {
-            await AppendEveryAsync(items, logCancellation: true, timeout.Token);
+            await AppendEveryAsync(items, timeout.Token);
         }
         catch (OperationCanceledException exception) when (timeout.IsCancellationRequested)
         {
@@ -60,7 +53,7 @@ public sealed partial class VaultAuditWriter(
         }
     }
 
-    private async Task AppendEveryAsync(IReadOnlyList<VaultAuditItem> items, bool logCancellation, CancellationToken cancellationToken)
+    private async Task AppendEveryAsync(IReadOnlyList<VaultAuditItem> items, CancellationToken cancellationToken)
     {
         var failures = new ConcurrentQueue<Exception>();
         var options = new ParallelOptions
@@ -73,7 +66,7 @@ public sealed partial class VaultAuditWriter(
         {
             try
             {
-                await AppendAsync(item, logCancellation, token);
+                await AppendAsync(item, logCancellation: true, token);
             }
             catch (Exception exception)
             {

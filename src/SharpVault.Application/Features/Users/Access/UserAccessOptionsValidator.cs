@@ -28,6 +28,12 @@ public sealed class UserAccessOptionsValidator : IValidateOptions<UserAccessOpti
             failures.Add(UserAccessMessages.SignInRecordIntervalOutOfRange);
         }
 
+        if (options.DeniedAuditInterval < UserAccessOptions.MinDeniedAuditInterval
+            || options.DeniedAuditInterval > UserAccessOptions.MaxDeniedAuditInterval)
+        {
+            failures.Add(UserAccessMessages.DeniedAuditIntervalOutOfRange);
+        }
+
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 }

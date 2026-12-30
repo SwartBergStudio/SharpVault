@@ -15,7 +15,7 @@ namespace SharpVault.IntegrationTests.ApiTests.Vault;
 public sealed class VaultResponsesTests(ApiTestFactory factory) : VaultSecurityTestBase(factory)
 {
     private const string VaultPathPrefix = "/api/vault/";
-    private const int VaultOperationCount = 20;
+    private const int VaultOperationCount = 21;
 
     public static TheoryData<string> EndpointIds() => [.. VaultEndpointCalls.AllIds];
 
@@ -41,7 +41,7 @@ public sealed class VaultResponsesTests(ApiTestFactory factory) : VaultSecurityT
     }
 
     [Fact]
-    public async Task OpenApiDocument_ListsAllTwentyVaultOperations()
+    public async Task OpenApiDocument_ListsEveryVaultOperation()
     {
         using var client = Factory.CreateUnauthenticatedClient();
         var response = await client.GetAsync("/openapi/v1.json", Token);
@@ -59,7 +59,7 @@ public sealed class VaultResponsesTests(ApiTestFactory factory) : VaultSecurityT
         {
             "GET /api/vault/secrets", "POST /api/vault/secrets", "GET /api/vault/secrets/{secretId}", "PUT /api/vault/secrets/{secretId}",
             "DELETE /api/vault/secrets/{secretId}", "POST /api/vault/secrets/{secretId}/move", "POST /api/vault/secrets/{secretId}/reveal",
-            "GET /api/vault/secrets/{secretId}/history", "POST /api/vault/secrets/{secretId}/history/{versionId}/reveal",
+            "GET /api/vault/secrets/{secretId}/history", "GET /api/vault/secrets/{secretId}/activity", "POST /api/vault/secrets/{secretId}/history/{versionId}/reveal",
             "POST /api/vault/secrets/{secretId}/history/{versionId}/restore", "GET /api/vault/folders", "POST /api/vault/folders",
             "PUT /api/vault/folders/{folderId}", "POST /api/vault/folders/{folderId}/move", "DELETE /api/vault/folders/{folderId}",
             "GET /api/vault/recycle-bin", "POST /api/vault/recycle-bin/secrets/{secretId}/restore",

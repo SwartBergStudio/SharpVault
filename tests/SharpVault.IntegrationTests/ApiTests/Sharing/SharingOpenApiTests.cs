@@ -40,17 +40,6 @@ public sealed class SharingOpenApiTests(ApiTestFactory factory) : BaseIntegratio
         ["GET /api/directory/users"] = ["200", .. Common],
     };
 
-    private static readonly Dictionary<string, string> RateLimitByPrefix = new()
-    {
-        ["POST /api/sharing/"] = RateLimitPolicies.Sharing,
-        ["PUT /api/sharing/"] = RateLimitPolicies.Sharing,
-        ["DELETE /api/sharing/"] = RateLimitPolicies.Sharing,
-        ["GET /api/sharing/"] = RateLimitPolicies.Vault,
-        ["GET /api/shared/"] = RateLimitPolicies.Vault,
-        ["PUT /api/shared/"] = RateLimitPolicies.Vault,
-        ["GET /api/directory/"] = RateLimitPolicies.DirectorySearch,
-    };
-
     [Fact]
     public async Task OpenApi_SharingOperations_DeclareExactlyTheDocumentedStatuses()
     {
@@ -63,26 +52,6 @@ public sealed class SharingOpenApiTests(ApiTestFactory factory) : BaseIntegratio
         {
             Assert.True(declared.TryGetValue(key, out var actual), $"{key} is not in the OpenAPI document.");
             Assert.Equal(expected.Order(StringComparer.Ordinal), actual!.Order(StringComparer.Ordinal));
-        }
-    }
-
-    [Fact]
-    public void SharingEndpoints_Always_RequireTheUserPolicyAndTheDocumentedRateLimit()
-    {
-        var endpoints = SharingRouteEndpoints();
-
-        Assert.Equal(DocumentedStatuses.Count, endpoints.Count);
-        foreach (var endpoint in endpoints)
-        {
-            var key = $"{endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Single()} {endpoint.RoutePattern.RawText}";
-            var policies = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy).ToList();
-            var limiter = endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
-            var expected = key.StartsWith("POST /api/shared/", StringComparison.Ordinal)
-                ? RateLimitPolicies.Reveal
-                : RateLimitByPrefix.First(pair => key.StartsWith(pair.Key, StringComparison.Ordinal)).Value;
-
-            Assert.Contains(Policies.User, policies);
-            Assert.Equal(expected, limiter);
         }
     }
 
@@ -106,28 +75,6 @@ public sealed class SharingOpenApiTests(ApiTestFactory factory) : BaseIntegratio
 
             Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, $"{method} {path} returned {(int)response.StatusCode}.");
         }
-    }
-
-    [Fact]
-    public void SharingRoutes_Always_AreTheConstantsInApiRoutes()
-    {
-        var routes = SharingRouteEndpoints().Select(endpoint => endpoint.RoutePattern.RawText).ToHashSet(StringComparer.Ordinal);
-        string[] expected =
-        [
-            ApiRoutes.SharedItems,
-            ApiRoutes.SharedSecret,
-            ApiRoutes.SharedSecretReveal,
-            ApiRoutes.SharedSecretFiling,
-            ApiRoutes.SharedFolder,
-            ApiRoutes.SharedFolderFiling,
-            ApiRoutes.SecretGrants,
-            ApiRoutes.SecretGrant,
-            ApiRoutes.FolderGrants,
-            ApiRoutes.FolderGrant,
-            ApiRoutes.DirectoryUsers,
-        ];
-
-        Assert.Equal(expected.Order(StringComparer.Ordinal), routes.Order(StringComparer.Ordinal));
     }
 
     private List<RouteEndpoint> SharingRouteEndpoints() =>

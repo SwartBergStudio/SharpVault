@@ -48,7 +48,7 @@ public static class SharedItemEndpoints
             .ProducesVaultProblems(itemRoute: true, concurrent: true);
 
         group.MapPost(ApiRoutes.SharedSecretReveal, RevealSharedSecretAsync)
-            .RequireRateLimiting(RateLimitPolicies.Reveal)
+            .RequireRevealLimits()
             .WithName("Sharing_RevealSharedSecret")
             .WithSummary("Reveal a shared secret value or notes.")
             .WithDescription("Decrypts the value or the notes of a shared secret and writes an audit entry before returning it.")

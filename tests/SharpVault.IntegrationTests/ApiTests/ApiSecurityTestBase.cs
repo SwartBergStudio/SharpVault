@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
+using SharpVault.Domain.Audit;
 using SharpVault.IntegrationTests.Authentication;
 using SharpVault.IntegrationTests.Factories;
 using SharpVault.IntegrationTests.Storage;
@@ -77,6 +78,13 @@ public abstract partial class ApiSecurityTestBase(ApiTestFactory factory) : Base
 
     protected async Task<IReadOnlyList<TableEntity>> ListAuditRowsAsync() =>
         await AuditRows.ListAsync(GetAuditTable(), TestContext.Current.CancellationToken);
+
+    protected async Task AssertAtMostOneLockedDeniedAuditAsync()
+    {
+        var rows = await ListAuditRowsAsync();
+        Assert.InRange(rows.Count, 0, 1);
+        Assert.All(rows, row => Assert.Equal(nameof(AuditEventType.LockedUserDenied), row["EventType"]));
+    }
 
     protected async Task SetUserStatusAsync(Guid oid, string status)
     {

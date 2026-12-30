@@ -158,7 +158,7 @@ public sealed class EncryptionStartupTests(ApiTestFactory factory) : BaseIntegra
         using var derived = Factory.WithWebHostBuilder(builder =>
             builder.UseSetting("Encryption:DevelopmentKeyMaterial", material));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.DevelopmentKeyMaterialMissing, invalid.Message);
@@ -179,7 +179,7 @@ public sealed class EncryptionStartupTests(ApiTestFactory factory) : BaseIntegra
         using var derived = Factory.WithWebHostBuilder(builder =>
             builder.UseSetting("Encryption:DevelopmentKeyMaterial", material));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.DevelopmentKeyMaterialMissing, invalid.Message);
@@ -213,7 +213,7 @@ public sealed class EncryptionStartupTests(ApiTestFactory factory) : BaseIntegra
             builder.UseSetting("Encryption:DevelopmentKeyMaterial", null);
         });
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.KeyVaultKeyIdInvalid, invalid.Message);
@@ -225,7 +225,7 @@ public sealed class EncryptionStartupTests(ApiTestFactory factory) : BaseIntegra
     {
         using var derived = Factory.WithWebHostBuilder(builder => builder.UseSetting("Encryption:Provider", "7"));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EncryptionMessageText.UnknownProvider, invalid.Message);

@@ -18,4 +18,5 @@ public enum TransferBlockReasonDto
     TargetFolderLimit = 7,
     SourceVaultUnreadable = 8,
     TargetVaultUnreadable = 9,
+    SourceLockPending = 10,
 }

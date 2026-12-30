@@ -109,14 +109,14 @@ public sealed class VaultAuditWriterTests
     }
 
     [Fact]
-    public async Task WriteManyAsync_HundredItems_AppendsHundredEntries()
+    public async Task WriteCommittedManyAsync_HundredItems_AppendsHundredEntries()
     {
         var owner = Guid.NewGuid();
         var items = Enumerable.Range(0, 100)
             .Select(_ => new VaultAuditItem(AuditEventType.SecretDeleted, owner, Guid.NewGuid(), Guid.NewGuid()))
             .ToList();
 
-        await _writer.WriteManyAsync(items, TestContext.Current.CancellationToken);
+        await _writer.WriteCommittedManyAsync(items);
 
         Assert.Equal(100, _log.Entries.Count);
         Assert.Equal(items.Select(item => item.TargetId.ToString("D")).Order(), _log.Entries.Select(entry => entry.TargetId!).Order());
@@ -124,15 +124,15 @@ public sealed class VaultAuditWriterTests
     }
 
     [Fact]
-    public async Task WriteManyAsync_Empty_AppendsNothing()
+    public async Task WriteCommittedManyAsync_Empty_AppendsNothing()
     {
-        await _writer.WriteManyAsync([], TestContext.Current.CancellationToken);
+        await _writer.WriteCommittedManyAsync([]);
 
         Assert.Empty(_log.Entries);
     }
 
     [Fact]
-    public async Task WriteManyAsync_OneThrows_Propagates()
+    public async Task WriteCommittedManyAsync_OneThrows_Propagates()
     {
         var poisoned = Guid.NewGuid();
         _log.FailWhen = entry => entry.TargetId == poisoned.ToString("D") ? new InvalidOperationException("index down") : null;
@@ -141,31 +141,17 @@ public sealed class VaultAuditWriterTests
             .Append(new VaultAuditItem(AuditEventType.SecretDeleted, Guid.NewGuid(), poisoned, Guid.NewGuid()))
             .ToList();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _writer.WriteManyAsync(items, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _writer.WriteCommittedManyAsync(items));
     }
 
     [Fact]
-    public async Task WriteManyAsync_CancelledToken_StopsWithoutWriting()
+    public async Task WriteCommittedManyAsync_NullItems_Throws()
     {
-        using var source = new CancellationTokenSource();
-        await source.CancelAsync();
-        var items = Enumerable.Range(0, 10)
-            .Select(_ => new VaultAuditItem(AuditEventType.SecretDeleted, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()))
-            .ToList();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _writer.WriteManyAsync(items, source.Token));
-
-        Assert.Empty(_log.Entries);
+        await Assert.ThrowsAsync<ArgumentNullException>(() => _writer.WriteCommittedManyAsync(null!));
     }
 
     [Fact]
-    public async Task WriteManyAsync_NullItems_Throws()
-    {
-        await Assert.ThrowsAsync<ArgumentNullException>(() => _writer.WriteManyAsync(null!, TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public async Task WriteManyAsync_FirstItemThrows_StillAttemptsEveryOtherItem()
+    public async Task WriteCommittedManyAsync_FirstItemThrows_StillAttemptsEveryOtherItem()
     {
         var poisoned = Guid.NewGuid();
         _log.FailWhen = entry => entry.TargetId == poisoned.ToString("D") ? new InvalidOperationException("index down") : null;
@@ -173,13 +159,13 @@ public sealed class VaultAuditWriterTests
             .Concat(Enumerable.Range(0, 200).Select(_ => new VaultAuditItem(AuditEventType.SecretDeleted, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())))
             .ToList();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _writer.WriteManyAsync(items, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _writer.WriteCommittedManyAsync(items));
 
         Assert.Equal(200, _log.Entries.Count);
     }
 
     [Fact]
-    public async Task WriteManyAsync_SeveralThrow_LogsEachFailureOnceAtError()
+    public async Task WriteCommittedManyAsync_SeveralThrow_LogsEachFailureOnceAtError()
     {
         var logger = new RecordingLogger<VaultAuditWriter>();
         var writer = new VaultAuditWriter(_actor, new StubRequestMetadata(null), _log, _time, logger);
@@ -188,7 +174,7 @@ public sealed class VaultAuditWriterTests
             .Select(_ => new VaultAuditItem(AuditEventType.SecretDeleted, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()))
             .ToList();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => writer.WriteManyAsync(items, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => writer.WriteCommittedManyAsync(items));
 
         Assert.Equal(3, logger.Records.Count(record => record.Level == LogLevel.Error));
         Assert.DoesNotContain("index down", logger.AllText(), StringComparison.Ordinal);

@@ -5,11 +5,13 @@
     <PackageReference Include="Azure.Identity" />
     <PackageReference Include="Azure.Security.KeyVault.Keys" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SharpVault.UnitTests" />
     <InternalsVisibleTo Include="SharpVault.Benchmarks" />
+    <InternalsVisibleTo Include="SharpVault.Backup" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../SharpVault.Application/SharpVault.Application.csproj" />

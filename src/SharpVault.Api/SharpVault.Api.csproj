@@ -1,7 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <UserSecretsId>cc2c3932-17c4-4016-8b79-7a368cbb5f86</UserSecretsId>
+    <ContainerRepository>sharpvault-api</ContainerRepository>
+    <ContainerFamily>noble-chiseled-extra</ContainerFamily>
+    <ContainerUser>1654</ContainerUser>
   </PropertyGroup>
+  <ItemGroup>
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Scalar.AspNetCore" />

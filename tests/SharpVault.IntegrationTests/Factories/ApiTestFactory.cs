@@ -25,7 +25,7 @@ using Testcontainers.Azurite;
 
 namespace SharpVault.IntegrationTests.Factories;
 
-public sealed class ApiTestFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class ApiTestFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly AzuriteContainer _azurite = new AzuriteBuilder(TestContainerImages.Azurite)
         .WithInMemoryPersistence()
@@ -58,6 +58,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>, IAsyncLifet
     {
         await base.DisposeAsync();
         await _azurite.DisposeAsync();
+        GC.SuppressFinalize(this);
     }
 
     public HttpClient CreateUnauthenticatedClient() =>
@@ -99,6 +100,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>, IAsyncLifet
         {
             await StorageAdminClient.CreateTableIfNotExistsAsync(name, cancellationToken);
         }
+
+        Services.GetRequiredService<ISettingsProvider>().Invalidate();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -108,6 +111,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>, IAsyncLifet
         TestIdentityProvider.ApplyApiSettings(builder);
         builder.UseSetting("UserAccess:CacheTtl", "00:00:00");
         builder.UseSetting("RecycleBinPurge:Enabled", "false");
+        builder.UseSetting("ScheduledLocks:Enabled", "false");
+        builder.UseSetting("KeyRewrap:Enabled", "false");
         builder.UseSetting("Transfers:Enabled", "false");
         builder.UseSetting("VaultRateLimits:RequestsPerMinute", "100000");
         builder.UseSetting("VaultRateLimits:RevealsPerMinute", "100000");

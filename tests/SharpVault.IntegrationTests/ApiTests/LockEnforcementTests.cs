@@ -9,7 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using SharpVault.Application.Common.Interfaces;
+using SharpVault.Domain.Audit;
 using SharpVault.Infrastructure.Users;
+using SharpVault.IntegrationTests.ApiTests.Audit;
 using SharpVault.IntegrationTests.Authentication;
 using SharpVault.IntegrationTests.Factories;
 using SharpVault.IntegrationTests.Storage;
@@ -28,9 +30,17 @@ public sealed class LockEnforcementTests(ApiTestFactory factory) : ApiSecurityTe
     private static readonly TimeSpan LongCacheTtl = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan TwoHours = TimeSpan.FromHours(2);
     private static readonly TimeSpan OneSecond = TimeSpan.FromSeconds(1);
+    private const string EventTypeColumn = "EventType";
     private static readonly string[] BothRoles = ["SharpVault.Admin", "SharpVault.User"];
 
     public static TheoryData<string> LockedRequestPaths() => [MePath, UnknownPath];
+
+    private void AssertWritesAreOnlyAuditInserts()
+    {
+        var writes = WriteRequests();
+        Assert.InRange(writes.Count, 0, 1);
+        Assert.Equal(writes.Count, AuditApi.AuditTableRequests(writes).Count);
+    }
 
     [Fact]
     public async Task LockedUser_ExistingValidToken_RejectedOnNextRequest()
@@ -95,8 +105,8 @@ public sealed class LockEnforcementTests(ApiTestFactory factory) : ApiSecurityTe
         var after = await RequireUserRowAsync(TestUsers.LockedUser.ObjectId);
         Assert.Equal(before.ETag, after.ETag);
         Assert.Equal(before.GetDateTimeOffset(UserColumns.LastSignInAt), after.GetDateTimeOffset(UserColumns.LastSignInAt));
-        Assert.Empty(await ListAuditRowsAsync());
-        Assert.Empty(WriteRequests());
+        await AssertAtMostOneLockedDeniedAuditAsync();
+        AssertWritesAreOnlyAuditInserts();
         AssertNoQueryWithoutPartitionKey();
     }
 
@@ -118,8 +128,8 @@ public sealed class LockEnforcementTests(ApiTestFactory factory) : ApiSecurityTe
 
         var after = await RequireUserRowAsync(TestUsers.LockedUser.ObjectId);
         Assert.Equal(before.ETag, after.ETag);
-        Assert.Empty(await ListAuditRowsAsync());
-        Assert.Empty(WriteRequests());
+        await AssertAtMostOneLockedDeniedAuditAsync();
+        AssertWritesAreOnlyAuditInserts();
     }
 
     [Fact]
@@ -135,7 +145,7 @@ public sealed class LockEnforcementTests(ApiTestFactory factory) : ApiSecurityTe
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode));
         var after = await RequireUserRowAsync(TestUsers.LockedUser.ObjectId);
         Assert.Equal(before.ETag, after.ETag);
-        Assert.Empty(await ListAuditRowsAsync());
+        await AssertAtMostOneLockedDeniedAuditAsync();
     }
 
     [Fact]
@@ -151,7 +161,7 @@ public sealed class LockEnforcementTests(ApiTestFactory factory) : ApiSecurityTe
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal(1, await UserRows.CountAsync(GetUsersTable(), cancellationToken));
-        Assert.Empty(await ListAuditRowsAsync());
+        await AssertAtMostOneLockedDeniedAuditAsync();
     }
 
     [Fact]
@@ -245,7 +255,9 @@ public sealed class LockEnforcementTests(ApiTestFactory factory) : ApiSecurityTe
         Assert.Equal(HttpStatusCode.Forbidden, second.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, third.StatusCode);
         Assert.Equal(0, StorageRequests.Count);
-        Assert.Empty(await ListAuditRowsAsync());
+        var deniedRows = await ListAuditRowsAsync();
+        var denied = Assert.Single(deniedRows);
+        Assert.Equal(nameof(AuditEventType.LockedUserDenied), denied[EventTypeColumn]);
     }
 
     [Fact]
@@ -315,7 +327,7 @@ public sealed class LockEnforcementTests(ApiTestFactory factory) : ApiSecurityTe
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         var row = await RequireUserRowAsync(TestUsers.User.ObjectId);
         Assert.Equal(UserRows.LockedStatus, row.GetString(UserColumns.Status));
-        Assert.Empty(await ListAuditRowsAsync());
+        await AssertAtMostOneLockedDeniedAuditAsync();
         AssertNoQueryWithoutPartitionKey();
     }
 
@@ -334,11 +346,11 @@ public sealed class LockEnforcementTests(ApiTestFactory factory) : ApiSecurityTe
         }
 
         Assert.All(statuses, status => Assert.Equal(HttpStatusCode.Forbidden, status));
-        Assert.Empty(await ListAuditRowsAsync());
+        await AssertAtMostOneLockedDeniedAuditAsync();
     }
 
     [Fact]
-    public async Task NewUser_LockedRowInsertedBetweenReadAndAdd_Returns403WithoutAudit()
+    public async Task NewUser_LockedRowInsertedBetweenReadAndAdd_Returns403WithoutSignInAudit()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var interleaved = CreateInterleavedFactory(
@@ -351,7 +363,7 @@ public sealed class LockEnforcementTests(ApiTestFactory factory) : ApiSecurityTe
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         var row = await RequireUserRowAsync(TestUsers.User.ObjectId);
         Assert.Equal(UserRows.LockedStatus, row.GetString(UserColumns.Status));
-        Assert.Empty(await ListAuditRowsAsync());
+        await AssertAtMostOneLockedDeniedAuditAsync();
     }
 
     [Fact]

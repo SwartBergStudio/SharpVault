@@ -16,4 +16,8 @@ public static class RateLimitPolicies
     public const string AdminActions = "admin-actions";
 
     public const string OneTimeLinkOpen = "one-time-link-open";
+
+    public const string AuditSearch = "audit-search";
+
+    public const string AuditExport = "audit-export";
 }

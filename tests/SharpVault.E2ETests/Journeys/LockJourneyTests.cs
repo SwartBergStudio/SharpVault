@@ -14,6 +14,8 @@ public sealed class LockJourneyTests(E2EHost host)
     private const string UsernameValue = "user.one@sharpvault.invalid";
     private const string ValueMarkerPrefix = "lock-journey-value-";
     private const string LockReasonPrefix = "Left the company for the revalidation check ";
+    private const string ScheduleReasonPrefix = "Scheduled handover, the admin may withdraw it ";
+    private const string CancelReasonPrefix = "Withdrawn, the handover is not needed ";
     private const float RevalidationTimeoutMilliseconds = 150000;
 
     [Fact]
@@ -47,6 +49,26 @@ public sealed class LockJourneyTests(E2EHost host)
 
         Assert.False(await userOneShell.PageHtmlContainsAsync(valueMarker), "The revealed value is still in the page after the lock was revalidated.");
         userOne.Errors.AssertClean(userOnePage.Url);
+    }
+
+    [Fact]
+    public async Task Admin_ScheduleLockThenCancel_RowShowsThenClearsSchedule()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+
+        await using var adminOne = await host.OpenSessionAsync();
+        var adminOnePage = await adminOne.NewPageAsync();
+        var adminOneSignIn = new LocalSignInPage(adminOnePage, host.WebUrl);
+        await adminOneSignIn.OpenAsync();
+        await adminOneSignIn.SignInAsAsync(E2EAccounts.AdminOne);
+        var adminUsers = new AdminUsersPage(adminOnePage, host.WebUrl);
+        await adminUsers.OpenAsync();
+
+        await adminUsers.ScheduleLockAsync(E2EAccounts.AdminTwoId, ScheduleReasonPrefix + suffix + ".", DateTimeOffset.UtcNow.AddDays(1));
+        await adminUsers.AssertScheduledLockShownAsync(E2EAccounts.AdminTwoId);
+        await adminUsers.CancelScheduledLockAsync(E2EAccounts.AdminTwoId, CancelReasonPrefix + suffix + ".");
+        await adminUsers.AssertScheduledLockClearedAsync(E2EAccounts.AdminTwoId);
+        adminOne.Errors.AssertClean(adminOnePage.Url);
     }
 
     [Fact]
