@@ -1,11 +1,13 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
+using System.Collections.Concurrent;
 using Azure;
 using Azure.Data.Tables;
 using Mapster;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Application.Common.Models;
+using SharpVault.Application.Features.Audit.Common;
 using SharpVault.Domain.Users;
 using SharpVault.Infrastructure.Storage;
 
@@ -17,6 +19,8 @@ public sealed class TableUserStore(TableServiceClient tableServiceClient) : IUse
     private const int PreconditionFailedStatus = 412;
     private const int NotFoundStatus = 404;
     private const int MaxAdminLimit = 100;
+    private const string UserIdFormat = "D";
+    private static readonly string[] NameColumns = ["RowKey", "DisplayName"];
 
     private readonly TableClient _table = tableServiceClient.GetTableClient(TableNames.Users);
 
@@ -41,7 +45,7 @@ public sealed class TableUserStore(TableServiceClient tableServiceClient) : IUse
 
         try
         {
-            await _table.AddEntityAsync(user.Adapt<UserTableEntity>(), cancellationToken);
+            await _table.AddRecoverableAsync(user.Adapt<UserTableEntity>(), cancellationToken);
             return StoreWriteResult.Written;
         }
         catch (RequestFailedException exception) when (exception.Status == ConflictStatus)
@@ -57,11 +61,7 @@ public sealed class TableUserStore(TableServiceClient tableServiceClient) : IUse
 
         try
         {
-            await _table.UpdateEntityAsync(
-                user.Adapt<UserTableEntity>(),
-                new ETag(etag),
-                TableUpdateMode.Replace,
-                cancellationToken);
+            await _table.ReplaceRecoverableAsync(user.Adapt<UserTableEntity>(), new ETag(etag), cancellationToken);
             return StoreWriteResult.Written;
         }
         catch (RequestFailedException exception) when (exception.Status == PreconditionFailedStatus)
@@ -120,6 +120,72 @@ public sealed class TableUserStore(TableServiceClient tableServiceClient) : IUse
         }
 
         return new UserListPage([], null);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(userIds.Count, AuditLimits.MaxNameLookupIds);
+
+        var names = new ConcurrentDictionary<Guid, string>();
+        var chunks = userIds.Distinct().Chunk(AuditLimits.NameChunkSize);
+
+        await Parallel.ForEachAsync(
+            chunks,
+            new ParallelOptions { MaxDegreeOfParallelism = AuditLimits.NameLookupParallelism, CancellationToken = cancellationToken },
+            async (chunk, token) =>
+            {
+                await AddDisplayNamesAsync(chunk, names, token);
+            });
+
+        return names;
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, string>> ListDisplayNamesAsync(int maxPages, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxPages, 1);
+
+        var names = new Dictionary<Guid, string>();
+        var filter = TableClient.CreateQueryFilter($"PartitionKey eq {UserKeys.PartitionKey}");
+        var pagesRead = 0;
+
+        await foreach (var page in _table
+            .QueryAsync<UserTableEntity>(filter, maxPerPage: AuditLimits.DirectoryNamePageSize, select: NameColumns, cancellationToken: cancellationToken)
+            .AsPages()
+            .WithCancellation(cancellationToken))
+        {
+            foreach (var entity in page.Values)
+            {
+                names[Guid.ParseExact(entity.RowKey, UserIdFormat)] = entity.DisplayName;
+            }
+
+            pagesRead++;
+            if (page.ContinuationToken is null || pagesRead >= maxPages)
+            {
+                break;
+            }
+        }
+
+        return names;
+    }
+
+    private async Task AddDisplayNamesAsync(
+        IEnumerable<Guid> chunk,
+        ConcurrentDictionary<Guid, string> names,
+        CancellationToken cancellationToken)
+    {
+        var rowTerms = chunk.Select(userId => TableClient.CreateQueryFilter($"RowKey eq {UserKeys.RowKey(userId)}"));
+        var filter = TableClient.CreateQueryFilter($"PartitionKey eq {UserKeys.PartitionKey}")
+            + " and ("
+            + string.Join(" or ", rowTerms)
+            + ")";
+
+        await foreach (var entity in _table.QueryAsync<UserTableEntity>(filter, select: NameColumns, cancellationToken: cancellationToken))
+        {
+            names[Guid.ParseExact(entity.RowKey, UserIdFormat)] = entity.DisplayName;
+        }
     }
 
     private static Guid? NextAfter(string? continuationToken, List<User> users) =>

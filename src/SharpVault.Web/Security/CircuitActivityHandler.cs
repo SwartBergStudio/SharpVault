@@ -5,7 +5,6 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using SharpVault.UI.Shared.Services.Auth;
 using SharpVault.UI.Shared.Services.Idle;
 
@@ -16,7 +15,8 @@ public sealed partial class CircuitActivityHandler(
     AuthenticationStateProvider authentication,
     ISharedSessionClient shared,
     ISessionRevocationStore revocations,
-    IOptions<IdleLockOptions> idleOptions,
+    IdleTimeoutState idleTimeout,
+    PendingSharedRevocations pendingRevocations,
     ILogger<CircuitActivityHandler> logger) : CircuitHandler
 {
     public override Func<CircuitInboundActivityContext, Task> CreateInboundActivityHandler(Func<CircuitInboundActivityContext, Task> next) =>
@@ -39,7 +39,11 @@ public sealed partial class CircuitActivityHandler(
             tracker.Bind(sessionId, expiresAt);
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             limit.CancelAfter(WebLimits.CircuitOpenCheckTimeout);
-            await EndIfNotActiveAsync(principal, sessionId, limit.Token);
+            var check = await CheckOrEndIdleAsync(principal, sessionId, limit.Token, cancellationToken);
+            if (check is not null)
+            {
+                await EndIfNotActiveAsync(check, principal, sessionId, limit.Token);
+            }
         }
         catch (Exception exception)
         {
@@ -47,20 +51,46 @@ public sealed partial class CircuitActivityHandler(
         }
     }
 
-    private async Task EndIfNotActiveAsync(ClaimsPrincipal principal, string sessionId, CancellationToken cancellationToken)
+    private async Task<SharedSessionCheck?> CheckOrEndIdleAsync(
+        ClaimsPrincipal principal,
+        string sessionId,
+        CancellationToken checkToken,
+        CancellationToken cancellationToken)
     {
-        if (tracker.IdleFor >= SessionRevalidator.ServerIdleLimit(idleOptions.Value.Timeout))
+        try
+        {
+            return await shared.CheckAsync(principal, checkToken);
+        }
+        catch (Exception exception) when (IsPastIdleLimit())
+        {
+            LogOpenCheckFailed(logger, exception.GetType().Name);
+            await revocations.RevokeAsync(sessionId, cancellationToken);
+            await pendingRevocations.RevokeOrQueueAsync(shared, principal, checkToken);
+            return null;
+        }
+    }
+
+    private async Task EndIfNotActiveAsync(SharedSessionCheck check, ClaimsPrincipal principal, string sessionId, CancellationToken cancellationToken)
+    {
+        if (check.IdleLockTimeout is { } timeout)
+        {
+            await idleTimeout.ApplyAsync(timeout);
+        }
+
+        if (IsPastIdleLimit())
         {
             await revocations.RevokeAsync(sessionId, cancellationToken);
-            await shared.RevokeAsync(principal, cancellationToken);
+            await pendingRevocations.RevokeOrQueueAsync(shared, principal, cancellationToken);
             return;
         }
 
-        if (await shared.CheckAsync(principal, cancellationToken) == SharedSessionState.Ended)
+        if (check.State == SharedSessionState.Ended)
         {
             await revocations.RevokeAsync(sessionId, cancellationToken);
         }
     }
+
+    private bool IsPastIdleLimit() => tracker.IdleFor >= SessionRevalidator.ServerIdleLimit(idleTimeout.Timeout);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Shared session check on circuit open failed ({ExceptionType})")]
     private static partial void LogOpenCheckFailed(ILogger logger, string exceptionType);

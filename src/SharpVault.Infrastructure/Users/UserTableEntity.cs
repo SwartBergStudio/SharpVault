@@ -3,10 +3,11 @@
 
 using Azure;
 using Azure.Data.Tables;
+using SharpVault.Infrastructure.Storage;
 
 namespace SharpVault.Infrastructure.Users;
 
-internal sealed class UserTableEntity : ITableEntity
+internal sealed class UserTableEntity : ITableEntity, IWriteStamped
 {
     public string PartitionKey { get; set; } = string.Empty;
 
@@ -29,4 +30,10 @@ internal sealed class UserTableEntity : ITableEntity
     public bool IsAdmin { get; set; }
 
     public DateTimeOffset? RoleObservedAt { get; set; }
+
+    public Guid? ScheduledLockId { get; set; }
+
+    public DateTimeOffset? ScheduledLockAt { get; set; }
+
+    public string? WriteId { get; set; }
 }

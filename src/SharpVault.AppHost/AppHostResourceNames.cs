@@ -6,9 +6,13 @@ namespace SharpVault.AppHost;
 public static class AppHostResourceNames
 {
     public const string Storage = "storage";
+    public const string StorageContainer = "sharpvault-storage";
+    public const string StorageVolume = "sharpvault-storage-data";
     public const string Tables = "tables";
     public const string Api = "api";
     public const string Web = "web";
+    public const string ApiProjectPath = "../SharpVault.Api/SharpVault.Api.csproj";
+    public const string WebProjectPath = "../SharpVault.Web/SharpVault.Web.csproj";
     public const string HealthPath = "/health";
     public const string DevelopmentKeyMaterial = "development-key-material";
     public const string DevelopmentKeyMaterialVariable = "Encryption__DevelopmentKeyMaterial";

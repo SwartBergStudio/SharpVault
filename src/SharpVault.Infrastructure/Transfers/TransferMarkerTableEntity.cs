@@ -3,10 +3,11 @@
 
 using Azure;
 using Azure.Data.Tables;
+using SharpVault.Infrastructure.Storage;
 
 namespace SharpVault.Infrastructure.Transfers;
 
-internal sealed class TransferMarkerTableEntity : ITableEntity
+internal sealed class TransferMarkerTableEntity : ITableEntity, IWriteStamped
 {
     public string PartitionKey { get; set; } = string.Empty;
 
@@ -15,6 +16,8 @@ internal sealed class TransferMarkerTableEntity : ITableEntity
     public DateTimeOffset? Timestamp { get; set; }
 
     public ETag ETag { get; set; }
+
+    public string? WriteId { get; set; }
 
     public string TransferId { get; set; } = string.Empty;
 

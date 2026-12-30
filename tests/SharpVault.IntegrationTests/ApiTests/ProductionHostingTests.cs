@@ -45,7 +45,7 @@ public sealed class ProductionHostingTests(ProductionApiTestFactory factory)
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:tables", AzuriteConnectionString));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.DoesNotContain("AccountKey", invalid.Message, StringComparison.Ordinal);
@@ -61,7 +61,7 @@ public sealed class ProductionHostingTests(ProductionApiTestFactory factory)
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:tables", connectionString));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.IsType<InvalidOperationException>(exception);
         Assert.DoesNotContain(connectionString, exception.ToString(), StringComparison.Ordinal);
@@ -75,7 +75,7 @@ public sealed class ProductionHostingTests(ProductionApiTestFactory factory)
         const string sasUri = "https://example.table.core.windows.net/?sv=2024-01-01&sig=abc";
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:tables", sasUri));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.IsType<InvalidOperationException>(exception);
         Assert.DoesNotContain("sig=abc", exception.ToString(), StringComparison.Ordinal);
@@ -87,7 +87,7 @@ public sealed class ProductionHostingTests(ProductionApiTestFactory factory)
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:tables", "http://example.table.core.windows.net/"));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.IsType<InvalidOperationException>(exception);
     }
@@ -97,7 +97,7 @@ public sealed class ProductionHostingTests(ProductionApiTestFactory factory)
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:tables", "https://user:hunter2@example.table.core.windows.net/"));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.IsType<InvalidOperationException>(exception);
         Assert.DoesNotContain("hunter2", exception.ToString(), StringComparison.Ordinal);
@@ -109,7 +109,7 @@ public sealed class ProductionHostingTests(ProductionApiTestFactory factory)
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:tables", string.Empty));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.IsType<InvalidOperationException>(exception);
     }
@@ -123,7 +123,7 @@ public sealed class ProductionHostingTests(ProductionApiTestFactory factory)
             builder.UseSetting("ConnectionStrings:tables", AzuriteConnectionString);
         });
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.IsType<InvalidOperationException>(exception);
         Assert.DoesNotContain(AzuriteAccountKey, exception.ToString(), StringComparison.Ordinal);
@@ -328,7 +328,7 @@ public sealed class ProductionHostingTests(ProductionApiTestFactory factory)
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("WebGateway:Key", string.Empty));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.NotNull(exception);
         Assert.Contains("WebGateway:Key is required", exception.ToString(), StringComparison.Ordinal);
@@ -341,7 +341,7 @@ public sealed class ProductionHostingTests(ProductionApiTestFactory factory)
         const string shortKey = "short-gateway-key";
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting("WebGateway:Key", shortKey));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.NotNull(exception);
         Assert.Contains("WebGateway:Key must be at least 32 characters", exception.ToString(), StringComparison.Ordinal);

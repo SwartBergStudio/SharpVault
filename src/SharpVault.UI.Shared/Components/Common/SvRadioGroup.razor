@@ -1,8 +1,11 @@
 @typeparam TValue
 
-<MudRadioGroup T="TValue" Value="@Value" ValueChanged="@ValueChanged">@ChildContent</MudRadioGroup>
+<MudRadioGroup id="@Id" T="TValue" Value="@Value" ValueChanged="@ValueChanged">@ChildContent</MudRadioGroup>
 
 @code {
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
     [Parameter]
     public TValue? Value { get; set; }
 
@@ -11,4 +14,6 @@
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnParametersSet() => ComponentIds.EnsureValid(Id, nameof(Id));
 }

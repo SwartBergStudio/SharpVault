@@ -112,7 +112,8 @@ public sealed class CircuitActivityTests
             Substitute.For<AuthenticationStateProvider>(),
             Substitute.For<ISharedSessionClient>(),
             Substitute.For<ISessionRevocationStore>(),
-            Options.Create(new IdleLockOptions()),
+            new IdleTimeoutState(Options.Create(new IdleLockOptions())),
+            new PendingSharedRevocations(TimeProvider.System, NullLogger<PendingSharedRevocations>.Instance),
             NullLogger<CircuitActivityHandler>.Instance);
 
     private static CircuitActivityTracker BoundTracker(FakeTimeProvider clock)

@@ -14,6 +14,7 @@ using SharpVault.Infrastructure.Storage;
 using SharpVault.Infrastructure.Vaults;
 using SharpVault.IntegrationTests.Authentication;
 using SharpVault.IntegrationTests.Factories;
+using SharpVault.IntegrationTests.Storage;
 using SharpVault.IntegrationTests.Vault;
 
 namespace SharpVault.IntegrationTests.ApiTests.Vault;
@@ -89,7 +90,7 @@ public sealed partial class VaultLeakageTests(ApiTestFactory factory) : VaultSec
         return row.Select(property => property.Value).OfType<byte[]>().Any(bytes => bytes.AsSpan().IndexOf(needle) >= 0);
     }
 
-    private async Task AssertSameAsRandomIdAsync(Func<VaultTestApi, Guid, Task<HttpResponseMessage>> call, Func<VaultScenario, Guid> foreignIdOf)
+    private async Task AssertSameAsRandomIdAsync(Func<VaultTestApi, Guid, Task<HttpResponseMessage>> call, Func<VaultScenario, Guid> foreignIdOf, bool revealsCounted = false)
     {
         var scenario = await VaultScenario.ArrangeAsync(ApiFor(TestUsers.User));
         var attacker = ApiFor(TestUsers.OtherUser);
@@ -100,17 +101,39 @@ public sealed partial class VaultLeakageTests(ApiTestFactory factory) : VaultSec
         ResetCounters();
         var foreign = await call(attacker, foreignId);
         var foreignBody = await BodyWithoutTraceAsync(foreign);
-        var foreignPattern = CallPattern();
+        var foreignPattern = PatternWithoutCounters();
+        var foreignCounters = RevealCounterRequests();
         ResetCounters();
         var random = await call(attacker, Guid.NewGuid());
         var randomBody = await BodyWithoutTraceAsync(random);
-        var randomPattern = CallPattern();
+        var randomPattern = PatternWithoutCounters();
+        var randomCounters = RevealCounterRequests();
 
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
         Assert.Equal(random.StatusCode, foreign.StatusCode);
         Assert.Equal(randomBody, foreignBody);
         Assert.Equal(randomPattern, foreignPattern);
+        AssertCounterCalls(foreignCounters, revealsCounted);
+        AssertCounterCalls(randomCounters, revealsCounted);
     }
+
+    private static void AssertCounterCalls(IReadOnlyList<RecordedStorageRequest> counters, bool revealsCounted)
+    {
+        if (!revealsCounted)
+        {
+            Assert.Empty(counters);
+            return;
+        }
+
+        Assert.Equal(1, counters.Count(request => request.Method == "GET"));
+        Assert.Equal(1, counters.Count(request => request.Method != "GET"));
+    }
+
+    private IReadOnlyList<string> PatternWithoutCounters() =>
+        [.. CallPattern().Where(entry => !entry.EndsWith(TableNames.RevealCounters, StringComparison.Ordinal))];
+
+    private IReadOnlyList<RecordedStorageRequest> RevealCounterRequests() =>
+        [.. StorageRequests.Requests.Where(request => request.Path.Contains(TableNames.RevealCounters, StringComparison.Ordinal))];
 
     [Fact]
     public async Task ListAndGetAndMutations_Responses_NeverContainValueOrNotesMarkers()
@@ -480,11 +503,11 @@ public sealed partial class VaultLeakageTests(ApiTestFactory factory) : VaultSec
 
     [Fact]
     public async Task RevealSecret_OtherUsersIdAndRandomId_ReturnIdenticalStatusBodyAndStorageCallPattern() =>
-        await AssertSameAsRandomIdAsync(RevealSecretCall, scenario => scenario.SecretS);
+        await AssertSameAsRandomIdAsync(RevealSecretCall, scenario => scenario.SecretS, revealsCounted: true);
 
     [Fact]
     public async Task HistoryReveal_OtherUsersIdAndRandomId_ReturnIdenticalStatusBodyAndStorageCallPattern() =>
-        await AssertSameAsRandomIdAsync(HistoryRevealCall, scenario => scenario.SecretS);
+        await AssertSameAsRandomIdAsync(HistoryRevealCall, scenario => scenario.SecretS, revealsCounted: true);
 
     [Fact]
     public async Task RecycleBinRestore_OtherUsersIdAndRandomId_ReturnIdenticalStatusBodyAndStorageCallPattern() =>

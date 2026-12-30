@@ -3,7 +3,6 @@
 
 using FluentValidation;
 using Mediator;
-using Microsoft.Extensions.Options;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Application.Common.Models;
 using SharpVault.Application.Features.Transfers.Common;
@@ -57,7 +56,7 @@ public sealed class CreateTransferCommandHandler(
     AdminAuditWriter audit,
     IRequestMetadata requestMetadata,
     TimeProvider timeProvider,
-    IOptions<TransferOptions> options) : IRequestHandler<CreateTransferCommand, Result<TransferDto>>
+    ISettingsProvider settingsProvider) : IRequestHandler<CreateTransferCommand, Result<TransferDto>>
 {
     private const int AdminLookupLimit = 100;
 
@@ -86,7 +85,7 @@ public sealed class CreateTransferCommandHandler(
             return Result<TransferDto>.NotFound();
         }
 
-        if (TransferRules.RequiresLockedSource(request.Category) && source.Value.Status != UserStatus.Locked)
+        if (TransferRules.RequiresLockedSource(request.Category) && !TransferRules.SourceLockSatisfied(source.Value))
         {
             return Result<TransferDto>.Rejected(TransferMessages.SourceMustBeLocked);
         }
@@ -113,7 +112,8 @@ public sealed class CreateTransferCommandHandler(
             return Result<TransferDto>.Rejected(TransferMessages.TransferChainNotAllowed);
         }
 
-        var job = BuildJob(request, actor, source.Value, target.Value, folderIds);
+        var settings = await settingsProvider.GetAsync(cancellationToken);
+        var job = BuildJob(request, actor, source.Value, target.Value, folderIds, settings.TransferRequestLifetime);
         selection.Scope.ApplyCountsTo(job);
         var added = await jobs.AddWithMarkerAsync(job, cancellationToken);
         if (added == StoreWriteResult.AlreadyExists)
@@ -162,7 +162,8 @@ public sealed class CreateTransferCommandHandler(
         AdminActor actor,
         User source,
         User target,
-        IReadOnlyList<Guid> folderIds)
+        IReadOnlyList<Guid> folderIds,
+        TimeSpan requestLifetime)
     {
         var now = timeProvider.GetUtcNow();
         var id = VaultIds.NewId(timeProvider);
@@ -182,7 +183,7 @@ public sealed class CreateTransferCommandHandler(
             RequestedBy = actor.UserId,
             RequestedByName = actor.DisplayName,
             RequestedAt = now,
-            ExpiresAt = now + options.Value.RequestLifetime,
+            ExpiresAt = now + requestLifetime,
             RootFolderId = VaultIds.TransferRootFolderIdFor(id),
         };
     }

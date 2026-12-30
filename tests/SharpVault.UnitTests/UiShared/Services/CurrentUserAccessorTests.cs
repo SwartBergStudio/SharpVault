@@ -3,10 +3,13 @@
 
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using SharpVault.Dtos.Users;
 using SharpVault.UI.Shared.Services;
 using SharpVault.UI.Shared.Services.Clients;
+using SharpVault.UI.Shared.Services.Clipboard;
+using SharpVault.UI.Shared.Services.Idle;
 using SharpVault.UI.Shared.Services.Users;
 
 namespace SharpVault.UnitTests.UiShared.Services;
@@ -25,12 +28,46 @@ public sealed class CurrentUserAccessorTests
 
     private static CurrentUserDto User(string name) => new() { UserId = Guid.NewGuid(), DisplayName = name, IsAdmin = true };
 
+    private static CurrentUserAccessor Accessor(IMeApiClient client, AuthenticationStateProvider authentication) =>
+        new(client, authentication, new IdleTimeoutState(Options.Create(new IdleLockOptions())), VaultUiSettings.Default);
+
+    [Fact]
+    public async Task CurrentUserAccessor_NullTimeouts_KeepsWebConfiguration()
+    {
+        var client = Substitute.For<IMeApiClient>();
+        client.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(ApiResponse<CurrentUserDto>.Success(User("Alice")));
+        var idle = new IdleTimeoutState(Options.Create(new IdleLockOptions { Timeout = TimeSpan.FromMinutes(5) }));
+        var settings = VaultUiSettings.Default;
+        var accessor = new CurrentUserAccessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")), idle, settings);
+
+        await accessor.GetAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(TimeSpan.FromMinutes(5), idle.Timeout);
+        Assert.Equal(TimeSpan.FromSeconds(30), settings.ClipboardClearDelay);
+    }
+
+    [Fact]
+    public async Task CurrentUserAccessor_StoredTimeouts_AreApplied()
+    {
+        var client = Substitute.For<IMeApiClient>();
+        client.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(ApiResponse<CurrentUserDto>.Success(
+            new CurrentUserDto { UserId = Guid.NewGuid(), DisplayName = "Alice", IdleLockTimeoutSeconds = 600, ClipboardClearSeconds = 60 }));
+        var idle = new IdleTimeoutState(Options.Create(new IdleLockOptions()));
+        var settings = VaultUiSettings.Default;
+        var accessor = new CurrentUserAccessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")), idle, settings);
+
+        await accessor.GetAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(TimeSpan.FromMinutes(10), idle.Timeout);
+        Assert.Equal(TimeSpan.FromMinutes(1), settings.ClipboardClearDelay);
+    }
+
     [Fact]
     public async Task Get_FirstCall_CallsApiOnce()
     {
         var client = Substitute.For<IMeApiClient>();
         client.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(ApiResponse<CurrentUserDto>.Success(User("Alice")));
-        var accessor = new CurrentUserAccessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")));
+        var accessor = Accessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")));
 
         var first = await accessor.GetAsync(TestContext.Current.CancellationToken);
         var second = await accessor.GetAsync(TestContext.Current.CancellationToken);
@@ -46,7 +83,7 @@ public sealed class CurrentUserAccessorTests
         var gate = new TaskCompletionSource<ApiResponse<CurrentUserDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var client = Substitute.For<IMeApiClient>();
         client.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(gate.Task);
-        var accessor = new CurrentUserAccessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")));
+        var accessor = Accessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")));
 
         var calls = Enumerable.Range(0, 5).Select(_ => accessor.GetAsync(TestContext.Current.CancellationToken)).ToArray();
         gate.SetResult(ApiResponse<CurrentUserDto>.Success(User("Alice")));
@@ -62,7 +99,7 @@ public sealed class CurrentUserAccessorTests
         var client = Substitute.For<IMeApiClient>();
         client.GetCurrentUserAsync(Arg.Any<CancellationToken>())
             .Returns(ApiResponse<CurrentUserDto>.Failed(), ApiResponse<CurrentUserDto>.Success(User("Alice")));
-        var accessor = new CurrentUserAccessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")));
+        var accessor = Accessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")));
 
         var first = await accessor.GetAsync(TestContext.Current.CancellationToken);
         var second = await accessor.GetAsync(TestContext.Current.CancellationToken);
@@ -78,7 +115,7 @@ public sealed class CurrentUserAccessorTests
         var client = Substitute.For<IMeApiClient>();
         client.GetCurrentUserAsync(Arg.Any<CancellationToken>())
             .Returns(ApiResponse<CurrentUserDto>.Success(User("Alice")), ApiResponse<CurrentUserDto>.Success(User("Bob")));
-        var accessor = new CurrentUserAccessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")));
+        var accessor = Accessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")));
 
         var first = await accessor.GetAsync(TestContext.Current.CancellationToken);
         accessor.Invalidate();
@@ -96,8 +133,8 @@ public sealed class CurrentUserAccessorTests
         var bobClient = Substitute.For<IMeApiClient>();
         bobClient.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(ApiResponse<CurrentUserDto>.Success(User("Bob")));
 
-        var alice = await new CurrentUserAccessor(aliceClient, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111"))).GetAsync(TestContext.Current.CancellationToken);
-        var bob = await new CurrentUserAccessor(bobClient, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111"))).GetAsync(TestContext.Current.CancellationToken);
+        var alice = await Accessor(aliceClient, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111"))).GetAsync(TestContext.Current.CancellationToken);
+        var bob = await Accessor(bobClient, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111"))).GetAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("Alice", alice.Value!.DisplayName);
         Assert.Equal("Bob", bob.Value!.DisplayName);
@@ -109,7 +146,7 @@ public sealed class CurrentUserAccessorTests
         var gate = new TaskCompletionSource<ApiResponse<CurrentUserDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var client = Substitute.For<IMeApiClient>();
         client.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(gate.Task);
-        var accessor = new CurrentUserAccessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")));
+        var accessor = Accessor(client, Principal(Guid.Parse("11111111-1111-1111-1111-111111111111")));
         using var source = new CancellationTokenSource();
 
         var cancelled = accessor.GetAsync(source.Token);
@@ -132,7 +169,7 @@ public sealed class CurrentUserAccessorTests
         var client = Substitute.For<IMeApiClient>();
         client.GetCurrentUserAsync(Arg.Any<CancellationToken>())
             .Returns(ApiResponse<CurrentUserDto>.Success(User("Admin One")), ApiResponse<CurrentUserDto>.Success(User("User One")));
-        var accessor = new CurrentUserAccessor(client, authentication);
+        var accessor = Accessor(client, authentication);
 
         var first = await accessor.GetAsync(TestContext.Current.CancellationToken);
         authentication.GetAuthenticationStateAsync().Returns(State(userId));
@@ -154,7 +191,7 @@ public sealed class CurrentUserAccessorTests
         var client = Substitute.For<IMeApiClient>();
         client.GetCurrentUserAsync(Arg.Any<CancellationToken>())
             .Returns(staleGate.Task, Task.FromResult(ApiResponse<CurrentUserDto>.Success(User("User One"))));
-        var accessor = new CurrentUserAccessor(client, authentication);
+        var accessor = Accessor(client, authentication);
 
         var stale = accessor.GetAsync(TestContext.Current.CancellationToken);
         authentication.GetAuthenticationStateAsync().Returns(State(Guid.NewGuid()));

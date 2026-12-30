@@ -11,5 +11,7 @@ internal static class UserAccessMessages
 
     public const string SignInRecordIntervalOutOfRange = "UserAccess:SignInRecordInterval must be between 1 minute and 24 hours.";
 
+    public const string DeniedAuditIntervalOutOfRange = "UserAccess:DeniedAuditInterval must be between 1 minute and 24 hours.";
+
     public const string UserRowMissing = "The user row disappeared during the access check.";
 }

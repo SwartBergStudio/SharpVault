@@ -10,4 +10,8 @@ public sealed class CurrentUserDto
     public string DisplayName { get; set; } = string.Empty;
 
     public bool IsAdmin { get; set; }
+
+    public int? IdleLockTimeoutSeconds { get; set; }
+
+    public int? ClipboardClearSeconds { get; set; }
 }

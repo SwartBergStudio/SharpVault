@@ -37,6 +37,7 @@ public class ShellTestContext : MudTestContext
         IdleMonitor = Substitute.For<IIdleMonitor>();
         MeClient = Substitute.For<IMeApiClient>();
         UsersClient = Substitute.For<IAdminUsersApiClient>();
+        SettingsClient = Substitute.For<IAdminSettingsApiClient>();
         TransferNoticesClient = Substitute.For<ITransferNoticesApiClient>();
         TransferNoticesClient.ListAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ApiResponse<TransferNoticeListDto>.Success(new TransferNoticeListDto())));
         OneTimeLinksClient = Substitute.For<IOneTimeLinksApiClient>();
@@ -46,9 +47,11 @@ public class ShellTestContext : MudTestContext
         Services.AddSingleton(IdleMonitor);
         Services.AddSingleton(MeClient);
         Services.AddSingleton(UsersClient);
+        Services.AddSingleton(SettingsClient);
         Services.AddSingleton(TransferNoticesClient);
         Services.AddSingleton(OneTimeLinksClient);
         Services.AddSingleton(Options.Create(IdleOptions));
+        Services.AddScoped(_ => new IdleTimeoutState(Options.Create(IdleOptions)));
         Services.AddSingleton(Options.Create(SignInOptions));
         Services.AddSingleton(new RoutedAssemblies(RoutedAssemblyList));
         ReturnsCurrentUser(new CurrentUserDto { UserId = Guid.NewGuid(), DisplayName = DisplayName, IsAdmin = false });
@@ -71,6 +74,8 @@ public class ShellTestContext : MudTestContext
     public IMeApiClient MeClient { get; }
 
     public IAdminUsersApiClient UsersClient { get; }
+
+    public IAdminSettingsApiClient SettingsClient { get; }
 
     public ITransferNoticesApiClient TransferNoticesClient { get; }
 

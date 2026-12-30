@@ -5,12 +5,15 @@ using NSubstitute;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Application.Features.Users.Queries;
 using SharpVault.Dtos.Users;
+using SharpVault.UnitTests.Support;
 
 namespace SharpVault.UnitTests.Application.Users;
 
 public sealed class GetCurrentUserTests
 {
-    private static readonly string[] ExpectedProperties = ["DisplayName", "IsAdmin", "UserId"];
+    private static readonly string[] ExpectedUserDtoProperties = ["ClipboardClearSeconds", "DisplayName", "IdleLockTimeoutSeconds", "IsAdmin", "UserId"];
+
+    private static readonly string[] ExpectedCurrentUserMembers = ["DisplayName", "IsAdmin", "IsMember", "UserId"];
 
     [Theory]
     [InlineData(true)]
@@ -23,7 +26,9 @@ public sealed class GetCurrentUserTests
         currentUser.DisplayName.Returns("Alice Example");
         currentUser.IsAdmin.Returns(isAdmin);
 
-        var result = await new GetCurrentUserQueryHandler(currentUser)
+        var settings = new StubSettingsProvider(StubSettingsProvider.DefaultSettings);
+
+        var result = await new GetCurrentUserQueryHandler(currentUser, settings)
             .Handle(new GetCurrentUserQuery(), TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
@@ -34,14 +39,14 @@ public sealed class GetCurrentUserTests
 
     [Fact]
     [Trait("Category", "Security")]
-    public void CurrentUserDto_Properties_AreIdNameAndAdminFlagOnly()
+    public void CurrentUserDto_Properties_AreTheDocumentedSet()
     {
         var names = typeof(CurrentUserDto)
             .GetProperties()
             .Select(property => property.Name)
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal(ExpectedProperties, names);
+        Assert.Equal(ExpectedUserDtoProperties, names);
     }
 
     [Fact]
@@ -50,6 +55,6 @@ public sealed class GetCurrentUserTests
     {
         var names = typeof(ICurrentUser).GetProperties().Select(property => property.Name).Order(StringComparer.Ordinal);
 
-        Assert.Equal(ExpectedProperties, names);
+        Assert.Equal(ExpectedCurrentUserMembers, names);
     }
 }

@@ -28,7 +28,7 @@ public sealed class TransferGateTests
 
     public TransferGateTests()
     {
-        _gate = new TransferGate(_users, _vaults);
+        _gate = new TransferGate(_users, _vaults, TimeProvider.System);
         _vaults.ListInventoryAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new VaultInventoryPage([], null)));
         _vaults.ListFoldersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())

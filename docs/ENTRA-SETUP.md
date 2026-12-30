@@ -62,7 +62,7 @@ Every API request needs one of the two roles (TEN-4). A signed-in user with no r
 
 The Web does not authorize on roles. The account page calls `GET /api/me`, and the API answers with `IsAdmin` from the roles in the access token. The Administrator tag comes from that answer. The app roles are defined on the API registration, so the Web's sign-in token is not expected to carry them. This behaviour is not verified without a tenant.
 
-The API rejects a locked user with 403 on every request, once the lock status cache has expired (`UserAccess:CacheTtl`, 5 seconds by default). The Web checks the session once a minute. When the API refuses the user, the Web ends that session, so an open page shows "Sign in required" within about a minute, and the revealed values on it leave the page. Admins lock and unlock users from the Users page. Scheduled locks are not built.
+The API rejects a locked user with 403 on every request, once the lock status cache has expired (`UserAccess:CacheTtl`, 5 seconds by default). The Web checks the session once a minute. When the API refuses the user, the Web ends that session, so an open page shows "Sign in required" within about a minute, and the revealed values on it leave the page. Admins lock and unlock users from the Users page. An admin can also schedule a lock for a UTC time, at least 5 minutes and at most 365 days ahead, and cancel it before that time. The API's background job applies the lock when it is due. The access check refuses the user from the due time, even when the job is late. Scheduled locks are described in [TRANSFERS.md](TRANSFERS.md#locking-and-unlocking).
 
 ### Directory search for sharing
 
@@ -81,7 +81,7 @@ Sharing in Entra mode finds colleagues through Microsoft Graph (SHR-1). The API 
 | `AzureAd:ClientCredentials:0:ClientSecret` | AppHost secret, or user secrets | The Web client secret | Development only. Never in a file in the repository. |
 | `SharpVaultApi:BaseAddress` | `appsettings.json` (Web) | `https+http://api` | Aspire service discovery. |
 | `SharpVaultApi:Scopes:0` | AppHost (derived), user secrets or environment (Web) | `api://{api-client-id}/access_as_user` | At least one scope is required in Entra ID mode. |
-| `Tenancy:AllowGuests` | user secrets or environment (API) | `false` by default | Guests stay rejected unless this is `true`. Admin settings will manage it later (ADM-1). |
+| `Tenancy:AllowGuests` | user secrets or environment (API) | `false` by default | Guests stay rejected unless this is `true`. Once an admin saves the organisation settings, the stored value is used and this setting has no effect (ADM-1). |
 | `UserAccess:CacheTtl` | optional (API) | `00:00:05` by default | Between 0 and 30 seconds. `0` disables the lock-status cache. |
 | `UserAccess:CacheMaxEntries` | optional (API) | `10000` by default | Between 100 and 1,000,000. |
 | `UserAccess:SignInRecordInterval` | optional (API) | `01:00:00` by default | Between 1 minute and 24 hours. A sign-in is recorded at most once per interval. |
@@ -170,18 +170,19 @@ Known limits, none of them verified without a tenant:
 
 ## 8. Running more than one instance
 
-The repository does not run more than one Web or API instance today. This section lists what a deployment with several instances needs, and what each choice costs.
+The code runs as several instances. The deployment steps are in [DEPLOYMENT.md](DEPLOYMENT.md#scaling-limits). This section lists what several instances need, and what each choice costs.
 
 | Concern | What the code does | What a deployment needs |
 |---|---|---|
 | Blazor circuits | A circuit lives on the instance that opened it | Session affinity (sticky sessions) on the Web |
-| Sign-in cookie protection | `AddDataProtection` is not configured, so each instance uses its own keys | A shared Data Protection key ring. Without one, a failover means one more sign-in. It fails closed, not open |
+| Sign-in cookie protection | The Web keeps its keys in the `DataProtectionKeys` table, encrypted with a Key Vault key, so every instance reads the same ring | The `DataProtection:*` settings in [DEPLOYMENT.md](DEPLOYMENT.md#settings-for-the-web). Outside Development the Web does not start without them |
 | MSAL token cache | Per process, encrypted (`Encrypt = true`). Refresh tokens stay in memory | Nothing for correctness. A cache miss gives one sign-in redirect |
 | Sign-out across instances | The API keeps the revocation ledger (`SessionRevocations`). Every Web instance asks the API about its sessions once a minute | Nothing extra. A signed-out session ends on every instance within about a minute, and a restart does not forget it |
+| Failed shared revoke | When the API cannot record a sign-out or an idle end, the Web instance queues the revoke in memory. It retries every 30 seconds, up to 10 times, and the queue holds 1,000 entries. A full queue drops the new entry and logs a warning with the count only | Nothing extra. A restart drops the queue. After 10 failed attempts the revoke is not recorded in the ledger, so other instances do not end that session |
 | Lock across instances | Every API instance refuses a locked user once its own lock cache expires. Every Web instance then ends that user's sessions at its next check | Nothing extra. The lock is seen everywhere within the cache time plus about a minute |
 | Web's local revocation store | Per process (`AddDistributedMemoryCache`). It is a fast local copy, and the API is the reference | Nothing extra |
 | Lock status cache | Per API process, `UserAccess:CacheTtl` (5 seconds by default) | Nothing extra. Another instance may see a lock up to the TTL later |
-| Rate limits | Per process. N instances allow N times the limit | A distributed limiter, if the limit has to hold across instances |
+| Rate limits | The reveal limit is shared through the `RevealCounters` table when `VaultRateLimits:SharedReveals` is `true`, which is the default. All other limits are per process, so N instances allow N times those | A distributed limiter, if the other limits have to hold across instances. See [DEPLOYMENT.md](DEPLOYMENT.md#shared-reveal-limit) |
 | Idle tracking | Per process (`SessionActivityMap`), per session | Affinity keeps a circuit on one instance |
 
 The sensitive material stays in process memory. The ledger row holds only a user id, a random session id and a date.

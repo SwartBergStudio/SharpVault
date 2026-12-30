@@ -27,6 +27,7 @@ public sealed class OneTimeLinkLockHandlerTests
     private const string ClientIp = "203.0.113.9";
     private const string UserAgent = "Agent/1.0";
     private const string Reason = "Left the company";
+    private static readonly TimeSpan WaitBound = TimeSpan.FromSeconds(10);
 
     private readonly Dictionary<Guid, User> _userRows = [];
     private readonly IUserStore _users = Substitute.For<IUserStore>();
@@ -57,19 +58,23 @@ public sealed class OneTimeLinkLockHandlerTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private LockUserCommandHandler LockHandler() => new(
-        new AdminActorGuard(_admin, _users),
-        new UserStatusWriter(_users, _cache),
-        new AdminAuditWriter(_auditLog, _time, NullLogger<AdminAuditWriter>.Instance),
-        new VaultAuditWriter(_admin, _metadata, _auditLog, _time, NullLogger<VaultAuditWriter>.Instance),
-        new ShareGrantService(_vault, _inbox, _time, NullLogger<ShareGrantService>.Instance),
-        _users,
-        _metadata,
-        Revoker());
+    private LockUserCommandHandler LockHandler()
+    {
+        var adminAudit = new AdminAuditWriter(_auditLog, _time, NullLogger<AdminAuditWriter>.Instance);
+        var shares = new ShareGrantService(_vault, _inbox, _time, NullLogger<ShareGrantService>.Instance);
+        return new(
+            new AdminActorGuard(_admin, _users, _time),
+            new UserStatusWriter(_users, _cache, _time),
+            adminAudit,
+            new LockConsequences(Revoker(), shares, adminAudit),
+            _users,
+            _metadata,
+            _time);
+    }
 
     private UnlockUserCommandHandler UnlockHandler() => new(
-        new AdminActorGuard(_admin, _users),
-        new UserStatusWriter(_users, _cache),
+        new AdminActorGuard(_admin, _users, _time),
+        new UserStatusWriter(_users, _cache, _time),
         new AdminAuditWriter(_auditLog, _time, NullLogger<AdminAuditWriter>.Instance),
         _metadata,
         _users,
@@ -106,9 +111,55 @@ public sealed class OneTimeLinkLockHandlerTests
         return link;
     }
 
+    private static async Task<T> HangUntilCancelled<T>(CancellationToken cancellationToken)
+    {
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        throw new InvalidOperationException("An endless delay ended without cancellation.");
+    }
+
     private int Count(AuditEventType eventType) => _auditLog.Entries.Count(entry => entry.EventType == eventType);
 
     private static LockUserCommand Lock(Guid userId, ReasonCategory category) => new(userId, category, Reason);
+
+    [Fact]
+    [Trait("Category", "Security")]
+    public async Task Lock_RequestDroppedOnceTheLockIsSaved_StillRevokesLinksAndReceivedShares()
+    {
+        AddUser(_target, UserStatus.Active);
+        GivenLink(_target);
+        using var request = new CancellationTokenSource();
+        _users.ReplaceAsync(Arg.Any<User>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            _userRows[_target] = call.Arg<User>();
+            request.Cancel();
+            return StoreWriteResult.Written;
+        });
+        _inbox.ListAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+                return new ShareInboxPage([], null);
+            });
+
+        var result = await LockHandler().Handle(Lock(_target, ReasonCategory.Dismissed), request.Token);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, Count(AuditEventType.OneTimeLinkRevoked));
+        await _inbox.Received(1).ListAsync(_target, Arg.Any<Guid?>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Lock_StoreHangsWhileRevoking_StopsAtTheTimeLimit()
+    {
+        AddUser(_target, UserStatus.Active);
+        _inbox.ListAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(call => HangUntilCancelled<ShareInboxPage>(call.Arg<CancellationToken>()));
+        var locking = LockHandler().Handle(Lock(_target, ReasonCategory.Dismissed), Token);
+
+        _time.Advance(VaultLimits.LockConsequencesTimeout);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => locking.WaitAsync(WaitBound, Token));
+    }
 
     [Theory]
     [InlineData(ReasonCategory.LeftCompany)]

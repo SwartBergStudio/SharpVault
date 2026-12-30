@@ -1,0 +1,46 @@
+@using SharpVault.Dtos.Settings
+@using SharpVault.UI.Shared.Components.Settings
+@inherits LoadableComponentBase<OrganisationSettingsDto>
+
+@if (_forbidden)
+{
+    <StatePanel Id="settings-forbidden" Kind="StatePanelKind.Warning" Icon="@SvIcons.Lock" Title="Administrators only">
+        <ChildContent>
+            <p>Only administrators can change these settings.</p>
+        </ChildContent>
+    </StatePanel>
+}
+else
+{
+    <StatusBanner Id="settings-status" Message="@_status" />
+    <DataStateView TValue="OrganisationSettingsDto" IdPrefix="settings" State="State" Value="Value" ErrorText="@ErrorText" OnRetry="ReloadAsync">
+        <ChildContent>
+            <SvStack Spacing="3">
+                <SvCheckbox Id="settings-allow-guests" Label="Allow guest accounts" Value="@_form.AllowGuests" ValueChanged="@SetAllowGuests" Disabled="@IsCommandRunning" />
+                <SvCheckbox Id="settings-links-enabled" Label="One-time links enabled" Value="@_form.OneTimeLinksEnabled" ValueChanged="@SetLinksEnabled" Disabled="@(IsCommandRunning || !_linksAvailable)" />
+                @if (!_linksAvailable)
+                {
+                    <p id="settings-links-unavailable" class="mud-text-secondary">One-time links need the web gateway key on the API. Set the key, then enable links here.</p>
+                }
+                <SvTextField Id="settings-link-max-minutes" Label="@OrganisationSettingsRules.LinkMaxLifetime.Label" Value="@_form.LinkMaxLifetimeText" ValueChanged="@SetLinkMaxLifetime" Disabled="@IsCommandRunning" HelperText="@HelpFor(OrganisationSettingsRules.LinkMaxLifetime, _form.LinkMaxLifetimeText)" />
+                <SvTextField Id="settings-transfer-expiry-minutes" Label="@OrganisationSettingsRules.TransferRequestLifetime.Label" Value="@_form.TransferRequestLifetimeText" ValueChanged="@SetTransferRequestLifetime" Disabled="@IsCommandRunning" HelperText="@HelpFor(OrganisationSettingsRules.TransferRequestLifetime, _form.TransferRequestLifetimeText)" />
+                <SvTextField Id="settings-idle-seconds" Label="@OrganisationSettingsRules.IdleLockTimeout.Label" Value="@_form.IdleLockTimeoutText" ValueChanged="@SetIdleLockTimeout" Disabled="@IsCommandRunning" HelperText="@HelpFor(OrganisationSettingsRules.IdleLockTimeout, _form.IdleLockTimeoutText)" />
+                <SvTextField Id="settings-clipboard-seconds" Label="@OrganisationSettingsRules.ClipboardClearDelay.Label" Value="@_form.ClipboardClearDelayText" ValueChanged="@SetClipboardClearDelay" Disabled="@IsCommandRunning" HelperText="@HelpFor(OrganisationSettingsRules.ClipboardClearDelay, _form.ClipboardClearDelayText)" />
+                @if (_conflict)
+                {
+                    <SvAlert Id="settings-conflict" Kind="AlertKind.Warning">@ConflictText</SvAlert>
+                    <div>
+                        <SvButton Id="settings-reload" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.Refresh" Disabled="@IsCommandRunning" OnClick="@HandleReloadAsync">Reload saved settings</SvButton>
+                    </div>
+                }
+                @if (_saved)
+                {
+                    <SvAlert Id="settings-updated" Kind="AlertKind.Success">@SavedText</SvAlert>
+                }
+                <div class="d-flex justify-end">
+                    <SvButton Id="settings-save" Variant="SvButtonVariant.Primary" Busy="@IsCommandRunning" OnClick="@HandleSaveAsync">Save settings</SvButton>
+                </div>
+            </SvStack>
+        </ChildContent>
+    </DataStateView>
+}

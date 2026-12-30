@@ -1,0 +1,66 @@
+@using SharpVault.Dtos.Audit
+@inherits LoadableComponentBase<AuditPageDto>
+
+@if (_forbidden)
+{
+    <StatePanel Id="audit-forbidden" Kind="StatePanelKind.Warning" Icon="@SvIcons.Lock" Title="Administrators only">
+        <ChildContent>
+            <p>Only administrators can see the audit log.</p>
+        </ChildContent>
+    </StatePanel>
+}
+else
+{
+    <div class="d-flex flex-wrap gap-3 align-end mb-3">
+        <SvTextField Id="audit-from" Label="From" Value="@_fromText" ValueChanged="@HandleFromChanged" HelperText="@FromHelp" MaxLength="10" />
+        <SvTextField Id="audit-to" Label="To" Value="@_toText" ValueChanged="@HandleToChanged" HelperText="@ToHelp" MaxLength="10" />
+        <SvSelect Id="audit-event-type" Label="Event" Options="@AuditEventLabels.Options" Value="@_eventType" ValueChanged="@HandleEventTypeChanged" />
+        <SvButton Id="audit-search" Variant="SvButtonVariant.Primary" Icon="@SvIcons.Search" Busy="@(State == LoadState.Loading)" Disabled="IsCommandRunning" OnClick="@HandleSearch">Search</SvButton>
+    </div>
+    @if (_userId is { } userId)
+    {
+        <div class="d-flex flex-wrap align-center gap-2 mb-3">
+            <span id="audit-user-filter">User: <span class="sv-mono">@userId.ToString("D")</span></span>
+            <SvButton Id="audit-user-clear" Variant="SvButtonVariant.Ghost" Icon="@SvIcons.Close" Disabled="IsCommandRunning" OnClick="@HandleClearUser">Clear user</SvButton>
+        </div>
+    }
+    <div class="d-flex justify-end mb-3">
+        <SvButton Id="audit-export" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.Download" Busy="IsCommandRunning" OnClick="@HandleExport">Export CSV</SvButton>
+    </div>
+    <StatusBanner Id="audit-status" Message="@_status" />
+    @if (_truncation is { } truncated)
+    {
+        <SvAlert Id="audit-export-truncated" Kind="AlertKind.Warning">@TruncationText(truncated)</SvAlert>
+    }
+    <DataStateView TValue="AuditPageDto" IdPrefix="audit" EmptyTitle="No matches" EmptyDescription="Try a wider date range or another event." State="State" Value="Value" ErrorText="@ErrorText" OnRetry="ReloadAsync">
+        <ChildContent>
+            <SvTable Id="audit-table" TItem="AuditEntryDto" Items="_rows">
+                <Columns>
+                    <SvColumn TItem="AuditEntryDto" Header="Time (UTC)" Value="@(entry => StampText.For(entry.OccurredAt))" />
+                    <SvColumn TItem="AuditEntryDto" Header="Event" Value="@(entry => AuditEventLabels.For(entry.EventType))" />
+                    <SvColumn TItem="AuditEntryDto" Header="Actor" Value="@ActorText" />
+                    <SvColumn TItem="AuditEntryDto" Header="Target" Value="@TargetText" />
+                    <SvColumn TItem="AuditEntryDto" Header="Owner" Value="@OwnerText" />
+                    <SvColumn TItem="AuditEntryDto" Header="Secret id" Value="@(entry => entry.SecretId?.ToString("D"))" />
+                    <SvColumn TItem="AuditEntryDto" Header="Recipient" Value="@RecipientText" />
+                    <SvColumn TItem="AuditEntryDto" Header="IP address" Value="@(entry => entry.IpAddress)" />
+                    <SvColumn TItem="AuditEntryDto" Header="Reason" Value="@(entry => entry.Reason)" />
+                </Columns>
+            </SvTable>
+            @if (_rows.Count == 0 && _continuation is not null)
+            {
+                <p id="audit-scan-note" class="mt-3 mud-text-secondary">No matches in the part searched so far</p>
+            }
+            @if (LoadMoreFailed)
+            {
+                <SvAlert Id="audit-load-more-error" Kind="AlertKind.Danger">@LoadMoreText</SvAlert>
+            }
+            @if (_continuation is not null)
+            {
+                <div class="d-flex justify-center mt-4">
+                    <SvButton Id="audit-load-more" Variant="SvButtonVariant.Secondary" Busy="IsLoadingMore" Disabled="IsCommandRunning" OnClick="@HandleLoadMore">Load more</SvButton>
+                </div>
+            }
+        </ChildContent>
+    </DataStateView>
+}

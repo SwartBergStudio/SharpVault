@@ -37,8 +37,8 @@ public class VaultTestContext : ShellTestContext
         Services.AddSingleton(GrantsClient);
         Services.AddSingleton(DirectoryClient);
         Services.AddSingleton<IClipboard>(Clipboard);
-        Services.AddSingleton(Settings);
-        Services.AddSingleton<SecretClipboard>();
+        Services.AddScoped(_ => Settings);
+        Services.AddScoped<SecretClipboard>();
     }
 
     internal FakeClipboard Clipboard { get; }

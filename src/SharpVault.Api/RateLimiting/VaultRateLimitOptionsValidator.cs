@@ -15,6 +15,8 @@ public sealed class VaultRateLimitOptionsValidator : IValidateOptions<VaultRateL
     internal const string DirectorySearchesInvalid = "VaultRateLimits:DirectorySearchesPerMinute must be between 1 and 100000.";
     internal const string AdminActionsInvalid = "VaultRateLimits:AdminActionsPerMinute must be between 1 and 100000.";
     internal const string OneTimeLinkOpensInvalid = "VaultRateLimits:OneTimeLinkOpensPerMinute must be between 1 and 100000.";
+    internal const string AuditSearchesInvalid = "VaultRateLimits:AuditSearchesPerMinute must be between 1 and 100000.";
+    internal const string AuditExportsInvalid = "VaultRateLimits:AuditExportsPerMinute must be between 1 and 100000.";
 
     public ValidateOptionsResult Validate(string? name, VaultRateLimitOptions options)
     {
@@ -49,6 +51,16 @@ public sealed class VaultRateLimitOptionsValidator : IValidateOptions<VaultRateL
         if (options.OneTimeLinkOpensPerMinute is < MinimumLimit or > MaximumLimit)
         {
             failures.Add(OneTimeLinkOpensInvalid);
+        }
+
+        if (options.AuditSearchesPerMinute is < MinimumLimit or > MaximumLimit)
+        {
+            failures.Add(AuditSearchesInvalid);
+        }
+
+        if (options.AuditExportsPerMinute is < MinimumLimit or > MaximumLimit)
+        {
+            failures.Add(AuditExportsInvalid);
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

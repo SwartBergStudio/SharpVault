@@ -103,8 +103,9 @@ public sealed partial class ApproveTransferCommandHandler(
 
     private async Task<Result<TransferDto>?> CheckPartiesAsync(TransferJob job, CancellationToken cancellationToken)
     {
+        var now = timeProvider.GetUtcNow();
         var requester = await users.GetAsync(job.RequestedBy, cancellationToken);
-        if (requester is not { Value: { Status: UserStatus.Active, IsAdmin: true } })
+        if (!TransferRules.IsActiveAdmin(requester, now))
         {
             return Result<TransferDto>.Rejected(TransferMessages.RequesterNoLongerAdmin);
         }
@@ -115,7 +116,7 @@ public sealed partial class ApproveTransferCommandHandler(
             return Result<TransferDto>.NotFound();
         }
 
-        if (TransferRules.RequiresLockedSource(job.Category) && source.Value.Status != UserStatus.Locked)
+        if (TransferRules.RequiresLockedSource(job.Category) && !TransferRules.SourceLockSatisfied(source.Value))
         {
             return Result<TransferDto>.Rejected(TransferMessages.SourceMustBeLocked);
         }

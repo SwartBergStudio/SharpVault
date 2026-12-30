@@ -29,7 +29,7 @@ Revoke is `DELETE /api/one-time-links/{linkId}`. List is `GET /api/one-time-link
 |---|---|---|
 | Default lifetime | 24 hours, clamped to the maximum | `OneTimeLinkLimits.DefaultLifetime` |
 | Minimum lifetime | 5 minutes. An explicit lifetime under that, or over the maximum, returns 400 | `OneTimeLinkLimits.MinLifetimeMinutes` |
-| Maximum lifetime | 7 days by default. Allowed range 1 hour to 7 days | `OneTimeLinks:MaxLifetime` |
+| Maximum lifetime | 7 days by default. Allowed range 1 hour to 7 days | `OneTimeLinks:MaxLifetime`, or the value an admin stores in the organisation settings |
 | Payload | 30 to 131,072 bytes | `OneTimeLinkLimits.MaxPayloadBytes` |
 | Active links per creator | 100. The count check is not atomic, so parallel creates can overshoot a little | `OneTimeLinkLimits.MaxActiveLinksPerCreator` |
 | Opens per visitor | 20 per minute by default, partitioned by the visitor address from the proof. Over the limit the Web returns 429 `{"status":"rate-limited"}` before any storage call | `VaultRateLimits:OneTimeLinkOpensPerMinute` (1 to 100,000) |
@@ -79,29 +79,35 @@ The purge's crypto-shredding (see [ENCRYPTION.md](ENCRYPTION.md#history-and-cryp
 
 `OneTimeLinks:Enabled` set to `true` without a valid `WebGateway:Key` on the API stops the API at startup, naming the setting and not the value. The API also refuses to start with `WebGateway:Key` set but shorter than 32 characters.
 
+Once an admin saves the organisation settings, `OneTimeLinks:Enabled` and `OneTimeLinks:MaxLifetime` are replaced by the stored values. The settings page is at `/admin/settings`.
+
+- Turning links off there makes every existing link unopenable, and does not delete it. Turning them on again makes the links that have not expired openable.
+- A lower maximum also applies to links that already exist. Opening a link older than the maximum returns the generic `404`.
+- A refused open does not consume the link.
+
 ## Deployment
 
 Do these in order before the first production deployment with links enabled.
 
 1. **Generate one key** of at least 32 characters, for example 48 random bytes encoded as base64 (`[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))` in PowerShell). Keep it in a secret store.
 2. **Set `WebGateway:Key` to the same value on both hosts** (`WebGateway__Key` as an environment variable). It must not be in `appsettings*.json` or in the repository. Outside Development both hosts refuse to start without it.
-3. **Configure forwarded headers before go-live.** Neither host calls `UseForwardedHeaders` today, and the ingress work is not done (see [Forwarded headers](#forwarded-headers)). Until it is done, audit rows hold the ingress address and all visitors share one open-rate bucket.
+3. **Configure forwarded headers before go-live.** Set `ForwardedHeaders:Enabled` and the trusted proxy addresses on both hosts. Outside Development the hosts refuse to start without them. Until the headers are set, audit rows hold the ingress address and all visitors share one open-rate bucket. See [Forwarded headers](#forwarded-headers) and [DEPLOYMENT.md](DEPLOYMENT.md#proxy-and-allowed-hosts).
 4. **Turn the feature on** with `OneTimeLinks:Enabled` on the API only, when you are ready. It is off by default.
 
 **Rotating the key.** Change it on both hosts in the same deployment. If the two hosts disagree for a while, every open fails the proof check. Visitors then get the generic `404`, and the links are not consumed, so nothing is lost. Creating a link is unaffected.
 
 ## Forwarded headers
 
-The Web reads the visitor's address from `Connection.RemoteIpAddress` when it captures the client. It does not read `X-Forwarded-For`. Behind an ingress without forwarded headers configured, that address is the ingress.
+The Web reads the visitor's address from `Connection.RemoteIpAddress` when it captures the client. The forwarded headers change that address only when the request comes from a configured proxy. A client that connects directly, or that sends a forwarded header through an address that is not a configured proxy, cannot change it. Behind an ingress without forwarded headers configured, that address is the ingress.
 
 | Deployment | Visitor address in audit rows | Open-rate bucket |
 |---|---|---|
 | AppHost or local | Loopback | Loopback |
 | Web reached directly | The browser | Per browser |
-| Behind an ingress, no forwarded headers (today) | The ingress | **One bucket for every visitor** |
-| Behind an ingress with `UseForwardedHeaders` and `KnownNetworks` | The browser | Per browser |
+| Behind an ingress, no forwarded headers | The ingress | **One bucket for every visitor** |
+| Behind an ingress, forwarded headers trusted from the ingress | The browser | Per browser |
 
-Configure `UseForwardedHeaders` on both the Web and the API, with `KnownNetworks` set to the ingress only. This is a deployment item in [PROGRESS.md](PROGRESS.md). Rows written before the address fix keep the Web host's address, and they are not corrected.
+Set `ForwardedHeaders` on both the Web and the API, with `KnownNetworks` or `KnownProxies` set to the ingress only. The steps are in [DEPLOYMENT.md](DEPLOYMENT.md#proxy-and-allowed-hosts). Rows written before the address fix keep the Web host's address, and they are not corrected.
 
 ## Not verified
 

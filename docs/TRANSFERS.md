@@ -31,13 +31,13 @@ Placement:
 |---|---|---|
 | Requester | An active admin who is not the source or the target | Creates the request. Cannot approve it. Can withdraw it (the UI says "Withdraw"; the API uses the reject endpoint). |
 | Second admin | An active admin who is not the requester, the source or the target | Approves or rejects. The source and the target get 404 for the transfer, so they cannot act on it even if they are admins. |
-| Source | The user whose vault moves | Must be locked for Left the company, Dismissed and Deceased, when the request is made and at each gate check until release starts (see Gate checks). Not required for Role change or Other. Gets no notice. |
+| Source | The user whose vault moves | For Left the company, Dismissed and Deceased, must be locked, or have a lock scheduled, when the request is made. At each gate check until release starts, the lock must be applied (see Gate checks). Not required for Role change or Other. Gets no notice. |
 | Target | The user who receives the vault | Must be active when the request is made, when it is approved, and at each gate check until release starts. Gets a notice when the transfer completes. |
 
 Other rules:
 
 - The requester and the approver must still be active admins at each gate check. If either is not, the transfer is blocked.
-- Gate checks. The requester, approver, source lock, target status and folder limit are checked when an approved job starts, when a blocked job is resumed, and at the end of staging, just before release starts. Release, publish and reassignment do not check them, so a lock or status change after release starts does not stop the job.
+- Gate checks. The requester, approver, source lock, target status and folder limit are checked when an approved job starts, when a blocked job is resumed, and at the end of staging, just before release starts. Release, publish and reassignment do not check them, so a lock or status change after release starts does not stop the job. A source whose lock is scheduled but not applied blocks the job with `SourceLockPending`.
 - One open transfer per source user.
 - No chains. The target cannot be the source of an open transfer, and the source cannot be the target of one. Several sources may send to one target.
 - The request needs another active admin (not the requester, the source or the target). The second-admin check reads up to 100 admin rows. Without one, the API refuses the request and the UI disables the submit button.
@@ -59,20 +59,22 @@ What admins who are not parties can see:
 | Publishing | Staged items are being published into the target's vault | Reassigning |
 | Reassigning | Share grants are moving to the target | Completed |
 | Completed | Done. Notices written | none |
-| Blocked | A check failed. Retried every 30 seconds until it passes or the transfer is aborted | Approved or Staging (depending on whether the job had started), or Aborted |
+| Blocked | A check failed. Retried every 30 seconds, or every 5 minutes for `SourceLockPending`, until it passes or the transfer is aborted | Approved or Staging (depending on whether the job had started), or Aborted |
 | Rejected | Rejected, or withdrawn by the requester | none |
 | Expired | Not decided within the request lifetime | none |
 | Aborted | Stopped before release. Staged copies are removed | none |
 
-Block reasons: requester no longer an admin, approver no longer an admin, source missing, source not locked, target missing, target locked, target folder limit reached, source vault unreadable, target vault unreadable.
+Block reasons: requester no longer an admin, approver no longer an admin, source missing, source not locked, source lock pending, target missing, target locked, target folder limit reached, source vault unreadable, target vault unreadable.
 
-Approval checks, in order: the transfer is still pending and the `If-Match` value matches (409 otherwise); the request has not expired (400); the requester is still an active admin; the source is still locked where the category needs it; the target is still active; the folder selection is still valid. The approval itself is audited when the job starts, not when the approve call returns.
+`SourceNotLocked` means the source is active and has no scheduled lock. `SourceLockPending` means the source is active and its lock is scheduled, but the time has not come or the job has not applied it yet. Nothing is staged or moved in either case. A `SourceLockPending` job is checked every 5 minutes. The other blocks are checked every 30 seconds. If the schedule is cancelled, the job stays blocked with `SourceNotLocked`.
+
+Approval checks, in order: the transfer is still pending and the `If-Match` value matches (409 otherwise); the request has not expired (400); the requester is still an active admin; the source is locked, or has a scheduled lock, where the category needs it; the target is still active; the folder selection is still valid. The approval itself is audited when the job starts, not when the approve call returns.
 
 Abort is allowed in Approved, Staging and Blocked. It is refused with 409 from Releasing onwards.
 
 ## What each party sees
 
-**Source.** For Dismissed, Left the company and Deceased the source is locked, so every request from them is refused. They see nothing, including their vault, and they get no notice. For Role change and Other the source stays active. Their items disappear from the vault during releasing and publishing, they get no notice, and the shares they gave on the moved items become the target's.
+**Source.** For Dismissed, Left the company and Deceased the source is locked, so every request from them is refused. A scheduled lock keeps the source active until its time, so the source can use the vault until then. They see nothing, including their vault, and they get no notice. For Role change and Other the source stays active. Their items disappear from the vault during releasing and publishing, they get no notice, and the shares they gave on the moved items become the target's.
 
 **Target.** Nothing is visible until the transfer completes. Staged copies sit outside every vault read range, and no notice or folder is written yet. During publishing the target can see items appear (see the next section). At completion the target gets a `Received` notice, shown as a banner on the vault page, which links to the new folder. The shares the source had given now belong to the target and appear under Shares you gave.
 
@@ -96,7 +98,8 @@ A strict flip would need a read filter on every vault read path, because Table S
 - If the revoke cannot finish, the request returns 500 and the lock stays applied. Repeating the Dismissed lock finishes the revoke.
 - Locking an already locked user returns 400 for every category except Dismissed. A repeat Dismissed lock writes a second `UserLocked` audit row and returns 200. This is the current behaviour and is an owner review item.
 - An admin unlocks with a reason. Unlocking an active user returns 400 and writes no audit row.
-- Scheduled locks (LCK-6) are not built. "Left the company" locks the user immediately.
+- An admin can schedule a lock for a UTC time, at least 5 minutes and at most 365 days ahead. The lock applies within about a minute of that time, and the access check refuses the user from that time. Until then the user keeps access. An admin can cancel the schedule. An admin cannot schedule a lock on their own account.
+- A transfer can be requested and approved while the source's lock is only scheduled (TRF-2). The job waits in `Blocked` with `SourceLockPending`, and it moves nothing until the lock is applied. If the schedule is cancelled, the job is blocked with `SourceNotLocked`.
 - Each lock and unlock writes an audit row with the category, the reason, the admin, the target and the IP address.
 
 ## Reasons
@@ -133,7 +136,7 @@ After completion the target can open Shares you gave (`/transfers/shares`). It l
 - A background poller runs every 15 seconds. Approve and abort wake it at once, but only in the process that handled the request. Other instances pick up the work at their next poll.
 - A failed step increases the attempt count and waits before the next try: 30 seconds, then doubling up to a cap of 15 minutes. A successful step resets the count.
 - There is no attempt limit, on purpose. A job that keeps failing retries every 15 minutes until it is fixed or aborted, and the transfer page shows the last failure kind and the time the failures started. Publishing cannot be aborted, so a job that fails there can only be fixed. The owner reviews this choice (see PROGRESS).
-- A publish collision (a secret id that already exists at the target) is not a failed step. The staged copy is published under a new id derived from the transfer id and the source id (`VaultIds.TransferredSecretIdFor`). The copy is re-bound to that id (metadata and content, since both are bound to the secret id) and placed in the transfer's root folder. The target's own copy is left unchanged. The job counts these in `RenamedItemCount`, writes one `SecretTransferredUnderNewId` audit row per renamed secret, naming both ids, and shows the count on the transfer. Each such secret also has a `SecretTransferred` row, written before the publish, that names the source id. That id is true, because the secret was at the source, and the row is linked to the transfer by `TransferId` (accepted, see PROGRESS). A share grant on a secret moves to the new id, and its `ShareReassigned` row names that id. A grant on a secret that is still at the source (outside the selection) stays with the source, even when the target holds a copy with the same id.
+- A publish collision (a secret id that already exists at the target) is not a failed step. The staged copy is published under a new id derived from the transfer id and the source id (`VaultIds.TransferredSecretIdFor`). The copy is re-bound to that id (metadata and content, since both are bound to the secret id) and placed in the transfer's root folder. The target's own copy is left unchanged. The job counts these in `RenamedItemCount`, writes one `SecretTransferredUnderNewId` audit row per renamed secret, naming both ids, and shows the count on the transfer. Each renamed secret also has a `SecretTransferred` row, written before the publish, that names the source id. That id is true, because the secret was at the source. The row is linked to the transfer by `TransferId`. A share grant on a secret moves to the new id, and its `ShareReassigned` row names that id. A grant on a secret that is still at the source (outside the selection) stays with the source, even when the target holds a copy with the same id.
 - Version envelopes are bound to the version id and the owner, not the secret id. A renamed secret's versions are re-encrypted with a fresh nonce under the same context, so they are not left as the same ciphertext.
 - A failed step is logged as a warning until it has failed five times in a row, then as an error. The transfer shows the last failure kind and the time it started failing.
 - If the source's or the target's keys cannot read the vault, the preflight step blocks and moves nothing until the keys are repaired. In staging and releasing the same condition fails the step instead, and the step retries with backoff. Items staged or released before the failure stay where they are, so some items may already have moved. Publishing reads the target keys only to rename a colliding secret. A blocked job re-checks the keys before it writes `TransferResumed`, so it writes one `TransferBlocked` row rather than one pair per retry.
@@ -144,7 +147,7 @@ After completion the target can open Shares you gave (`/transfers/shares`). It l
 
 | Limit | Value | Setting |
 |---|---|---|
-| Request lifetime | 7 days | `Transfers:RequestLifetime` (1 minute to 90 days) |
+| Request lifetime | 7 days | `Transfers:RequestLifetime` (1 minute to 90 days), or the value an admin stores in the organisation settings |
 | Poll interval | 15 seconds | `Transfers:PollInterval` (1 second to 5 minutes) |
 | Lease duration | 2 minutes | `Transfers:LeaseDuration` (30 seconds to 30 minutes) |
 | Retry cap | 15 minutes | `Transfers:MaxBackoff` (1 minute to 1 hour) |
@@ -176,7 +179,7 @@ Storage: the transfer tests run against Azurite. Real Table Storage batch behavi
 
 ## Audit
 
-Each step writes an audit row with the event type, the actor (System for job steps), the source, the target, the transfer id and, where relevant, the category and reason. Events: TransferRequested, TransferApproved, TransferApprovalDenied, TransferRejected, TransferAborted, TransferExpired, TransferStarted, TransferBlocked, TransferResumed, TransferReleaseStarted, SecretTransferred, SecretTransferredUnderNewId, FolderTransferred, TransferItemSkipped, ShareReassigned, ShareRevokedByTransfer, TransferCompleted, UserLocked and UserUnlocked. Lock and unlock reasons are stored trimmed, as the validator measures them. A denied approval (the requester trying to approve) writes TransferApprovalDenied.
+Each step writes an audit row with the event type, the actor (System for job steps), the source, the target, the transfer id and, where relevant, the category and reason. Events: TransferRequested, TransferApproved, TransferApprovalDenied, TransferRejected, TransferAborted, TransferExpired, TransferStarted, TransferBlocked, TransferResumed, TransferReleaseStarted, SecretTransferred, SecretTransferredUnderNewId, FolderTransferred, TransferItemSkipped, ShareReassigned, ShareRevokedByTransfer, TransferCompleted, UserLocked and UserUnlocked. Lock and unlock reasons are stored trimmed, as the validator measures them. A denied approval (the requester trying to approve) writes TransferApprovalDenied. Scheduled locks write `UserLockScheduled`, `UserLockScheduleCancelled`, `ScheduledLockApplied` and `ScheduledLockFailed`, see [AUDIT.md](AUDIT.md#scheduled-locks).
 
 ## Defects found in review and fixed
 

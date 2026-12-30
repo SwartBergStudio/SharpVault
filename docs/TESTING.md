@@ -4,9 +4,9 @@
 
 | Project | What it tests | Infrastructure |
 |---|---|---|
-| `tests/SharpVault.UnitTests` | Storage guard, table name validation and initializer, Application registration, security headers, ServiceDefaults registration, encryption (`Infrastructure/Encryption`, `Application/Encryption`), the vault (`Application/Vault`, `Infrastructure/Vaults`, `Infrastructure/Maintenance`, `PasswordGeneration`), user access gate and options (`Application/Users`), guest policy, the DTO contracts (`Dtos`), the authentication project (`Authentication`: identity, the mode resolver, the local key store, the local token issuer and accounts), API token and access checks (`Api/Security`), Web token and credential checks (`Web`), the shared UI (`UiShared`: components, layout, pages and services, with bUnit, plus the theme's source and security rules), and architecture tests in `Architecture/`. It references Web with the alias `WebApp`. | xUnit, AutoFixture, NSubstitute, bUnit. No containers. |
-| `tests/SharpVault.IntegrationTests` | API and Web hosts over HTTP, real Azurite, health, authorization matrix, sign-in and token validation with locally signed tokens, lock enforcement, user provisioning, the admin user list, the Web sign-in flow and account pages, security headers, error handling, logging, tracing, encryption startup and performance, the vault API (`ApiTests/Vault`: authorisation, IDOR, mass assignment, concurrency, multi-chunk writes, purge, call counts, leakage, rate limits and local mode), and the vault timing tests. | `WebApplicationFactory`, Testcontainers Azurite, AutoFixture. Docker must be running. No Entra ID call. |
-| `tests/SharpVault.AppHost.Tests` | The AppHost model: Azurite lifetime, data volume, image and tag, and the development key material parameter (run mode only, API only). It builds the model with `DistributedApplicationTestingBuilder`, and it does not start the containers. | Aspire.Hosting.Testing. No Docker needed. |
+| `tests/SharpVault.UnitTests` | Storage guard, table name validation and initializer, Application registration, security headers, ServiceDefaults registration, encryption (`Infrastructure/Encryption`, `Application/Encryption`), the vault (`Application/Vault`, `Infrastructure/Vaults`, `Infrastructure/Maintenance`, `PasswordGeneration`), user access gate and options (`Application/Users`), guest policy, the DTO contracts (`Dtos`), the authentication project (`Authentication`: identity, the mode resolver, the local key store, the local token issuer and accounts), API token and access checks (`Api/Security`), Web token and credential checks (`Web`), the shared UI (`UiShared`: components, layout, pages and services, with bUnit, plus the theme's source and security rules), and architecture tests in `Architecture/`. The backup crypto, file format, row codec and tool process tests are in `DataBackup/`. It references Web with the alias `WebApp`. | xUnit, AutoFixture, NSubstitute, bUnit. No containers. |
+| `tests/SharpVault.IntegrationTests` | API and Web hosts over HTTP, real Azurite, health, authorization matrix, sign-in and token validation with locally signed tokens, lock enforcement, user provisioning, the admin user list, the Web sign-in flow and account pages, security headers, error handling, logging, tracing, encryption startup and performance, the vault API (`ApiTests/Vault`: authorisation, IDOR, mass assignment, concurrency, multi-chunk writes, purge, call counts, leakage, rate limits and local mode), the vault timing tests, the backup and restore tests in `DataBackup/`, and the container publish test in `ApiTests/Container/` (`Category=Container`). The backup tests run the built backup tool against Azurite. | `WebApplicationFactory`, Testcontainers Azurite, AutoFixture. Docker must be running. No Entra ID call. |
+| `tests/SharpVault.AppHost.Tests` | The AppHost model: Azurite lifetime, fixed container name, data volume, image and tag, and the development key material parameter (run mode only, API only). It builds the model with `DistributedApplicationTestingBuilder`, and it does not start the containers. | Aspire.Hosting.Testing. No Docker needed. |
 | `tests/SharpVault.E2ETests` | Browser journeys in the system Chrome (Playwright). The built API and Web run as child processes with Azurite in a container: sign-in and the vault, sharing, the admin lock and transfer path, the CSP and page-error check, the idle timeout, and the site tour that saves screenshots. See [Browser (E2E) tests](#browser-e2e-tests). | Playwright, Testcontainers Azurite, system Chrome. Docker, Chrome and a Release build of the Api and Web are needed. |
 | `tests/SharpVault.Benchmarks` | BenchmarkDotNet benchmarks for the encryption hot paths. It is not a test project, so `dotnet test` does not run it. See [LOCAL-DEV.md](LOCAL-DEV.md#benchmarks). | BenchmarkDotNet. No containers. |
 
@@ -32,21 +32,16 @@ The collection classes are named `StorageTestGroup`, `ProductionTestGroup`, `Web
 
 The authentication mode is read when the host is built, so a factory sets its `AzureAd` settings with `builder.UseSetting(...)` in `ConfigureWebHost`. It must not use `ConfigureAppConfiguration`, which runs after the program has already chosen the mode, so the setting would have no effect. Each Entra factory (`ApiTestFactory`, `WebTestFactory`, `ProductionApiTestFactory`) overrides `CreateHost` and calls `EntraModeAssertion.Assert`. Each local factory calls `EntraModeAssertion.AssertLocal`. A factory that lost its mode settings therefore fails when it starts, rather than running the wrong mode.
 
-`ApiTestFactory`, `LocalApiTestFactory` and `ProductionApiTestFactory` set `Transfers:Enabled` to `false`, so the background transfer runner does not poll during a test. A test that needs the runner turns it on (`TransferHostedRunnerTests`). Other transfer tests drive the job by calling `ITransferJobRunner.RunOnceAsync`.
+`ApiTestFactory`, `LocalApiTestFactory` and `ProductionApiTestFactory` set `Transfers:Enabled` to `false`, so the background transfer runner does not poll during a test. All three also set `KeyRewrap:Enabled` to `false`, and `ApiTestFactory` and `LocalApiTestFactory` set `ScheduledLocks:Enabled` to `false`, so the key rewrap job and the scheduled lock job do not run during a test. A test that needs the runner turns it on (`TransferHostedRunnerTests`). Other transfer tests drive the job by calling `ITransferJobRunner.RunOnceAsync`.
 
-### Architecture tests
+### Guard tests that keep secrets out
 
-These are reflection and file-scan tests. They run without a host.
+Tests prove application logic. The only tests that scan files or types are the ones that keep secrets out:
 
-- `LayeringTests`: which projects may reference which, the production assembly lists, and that no production type declares an authentication handler.
-- `DtoContractTests`: `SharpVault.Dtos` has no references beyond the base class library, its types are classes, enums, constants or sealed bags with auto-properties only, no credential-like property names, and `ApiRoutes` holds string constants only.
-- `UiBoundaryTests`: the UI and Web sources and assemblies do not import the Application, Domain or Infrastructure namespaces. Endpoint signatures use no Domain types. The UI API clients reference routes only through `ApiRoutes`.
-- `AuthenticationRepositoryTests`: the committed files contain no key for the removed single-user setting (the test scans `docs` too), no Entra tenant, client id or secret in `appsettings*.json`, no comments in the authentication sources and in the listed host files, no `System.Random`, and no file writes outside the key store.
-- `PackageVersionTests`: `MudBlazor` is pinned to 9.11.0 in `Directory.Packages.props`, and only `SharpVault.UI.Shared` references it.
-- `VaultSourcesTests` (`UnitTests/Application/Vault/`): source scans of `Features/Vault`. They check that no vault code references `IsAdmin`, that the mutating handlers write their audit through the committed path, and that every scanned root exists (`VaultSourceRoots_Always_AllExist`). A missing root used to be skipped silently.
-- `DtoContractTests`: `VaultInputDtos_Properties_ContainNoServerControlledFields` checks that no request body has an owner, id, timestamp or revision property.
-
-- `RepositoryConfigurationTests`: the solution lists the AppHost and test projects (`Solution_AppHostAndTestProjects_AreListed`), and every `uses:` line in `.github/workflows/*.yml` names a full 40-character commit SHA with a version note (`Workflows_EveryAction_IsPinnedToAFullCommitSha`). The test reads the files. It does not run the workflows.
+- `RepositoryConfigurationTests`, `AuthenticationRepositoryTests` and `WebGatewaySourceRulesTests`: no connection string, key, tenant id, client id or client secret in the committed settings files.
+- `VaultSourcesTests` and `TransferSourcesTests`: no item ids in Information logs, no exception text in vault logs, and the transfer code never decrypts a value or turns it into a string.
+- `DtoContractTests`, `TransferDtoContractTests` and `SharingSecurityContractTests`: no DTO that lists or describes items has a value, notes or key property.
+- `SessionSourceRulesTests`, `OneTimeLinkSourceRulesTests`, `OneTimeLinkScriptSourceRulesTests` and `ClipboardModuleSourceTests`: no session id in a route, and no link key, passphrase or copied secret stored or sent where it does not belong.
 
 Integration tests in `ApiTests/UiApiRouteContractTests.cs` check the UI's route constants against the API's mapped routes, and the verb and required query parameters of each UI call.
 
@@ -69,7 +64,7 @@ Integration tests in `ApiTests/UiApiRouteContractTests.cs` check the UI's route 
 - **`SecurityHeaderAssertions`**: `AssertBaseline`, `AssertApi` and `AssertWeb` check exact header values.
 - **`SensitiveMarkers`**: fixed marker strings (for example `SV-SENSITIVE-EXCEPTION-7f3c9a`). Tests put them in exceptions, health checks or query strings and then assert that the markers never appear in a response or log.
 - **`ThrowingHealthCheck`** and **`ThrowingRequestStartupFilter`**: failure injection for health and request pipeline tests.
-- **`TestContainerImages.Azurite`**: the Azurite image used by tests. It must match the AppHost tag (`mcr.microsoft.com/azure-storage/azurite:3.35.0`), and the AppHost model test checks the match.
+- **`TestContainerImages.Azurite`**: the Azurite image used by tests. It must match the AppHost tag (`mcr.microsoft.com/azure-storage/azurite:3.37.0`), and the AppHost model test checks the match.
 
 ### Encryption helpers
 
@@ -157,20 +152,32 @@ No test calls a live Azure service. Key Vault behaviour is tested with the fakes
 - `[Trait("Category", "Performance")]` marks timing tests, which run only in `PerformanceTestGroup`.
 - `[Trait("Category", "E2E")]` marks the browser journeys in `tests/SharpVault.E2ETests`. The `e2e` CI job runs them.
 - `[Trait("Category", "SiteTour")]` marks the screenshot tour. CI never runs it, and `Category=E2E` does not select it.
+- `[Trait("Category", "Container")]` marks the container publish test (`ApiTests/Container/ContainerPublishTests.cs`). It runs `dotnet publish` for the API and the Web into a temporary folder, and it checks that no development settings or key files are in the output. It needs no Docker. The default filter excludes it because it publishes two projects. The `containers` CI job runs it.
+
+Architecture tests for the container projects are in `ContainerProjectsTests` (`UnitTests/Architecture/`). They read the API, Web and Backup project files, and check the repository name, the family `noble-chiseled-extra`, the user `1654`, and that `appsettings.Development.json` is not published.
+
+### Backup tests
+
+- The backup tool's tests are in `tests/SharpVault.IntegrationTests/DataBackup/` (Azurite, collection `BackupStorageGroup`) and `tests/SharpVault.UnitTests/DataBackup/`.
+- The Azurite tests run the built tool. `BackupToolProcess` starts `src/SharpVault.Backup/bin/{Configuration}/net10.0/SharpVault.Backup` (with `.exe` on Windows). Build `src/SharpVault.Backup` first. Otherwise the tests use an old or missing binary.
+- Test folders are temporary. `BackupTempFolder` and `SignedManifestFolder` create and delete them.
+- `BackupRestorePerformanceTests` carries `Category=Performance`.
+- `Backup_FileChangedBeforeRestore_FailsVerificationAndLeavesNoMarker` checks that a changed backup file is refused before the restore writes anything.
 
 ## Running the tests
 
 ```bash
-dotnet test SharpVault.slnx --filter "Category!=Performance&Category!=E2E&Category!=SiteTour"
+dotnet test SharpVault.slnx --filter "Category!=Performance&Category!=E2E&Category!=SiteTour&Category!=Container"
 dotnet test SharpVault.slnx --filter "Category=Security"
 dotnet test SharpVault.slnx --filter "Category=Performance"
+dotnet test tests/SharpVault.IntegrationTests -c Release --filter "Category=Container"
 dotnet test SharpVault.slnx --filter "FullyQualifiedName~Vault"
 dotnet test SharpVault.slnx --filter "FullyQualifiedName~UiShared"
 ```
 
 The two `FullyQualifiedName` filters run the vault tests (API, handlers, store and UI) and the shared UI tests (components, layout, pages and theme).
 
-The first command is the default. CI's test step runs it on every pull request and push. The `performance` job runs `Category=Performance` only on pushes to `main`. The `e2e` job runs `Category=E2E` on every pull request and push. The site tour is never run in CI. See [LOCAL-DEV.md](LOCAL-DEV.md) for coverage commands and the vulnerable package check.
+The first command is the default. CI's test step runs it on every pull request and push. The `containers` job runs after that step. It builds the three container images as archives, and then runs `Category=Container`. Nothing is pushed. The `performance` job runs `Category=Performance` only on pushes to `main`. The `e2e` job runs `Category=E2E` on every pull request and push. The site tour is never run in CI. See [LOCAL-DEV.md](LOCAL-DEV.md) for coverage commands and the vulnerable package check.
 
 ## Adding tests for a feature
 

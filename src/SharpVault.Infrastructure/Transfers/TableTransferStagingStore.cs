@@ -198,7 +198,7 @@ public sealed class TableTransferStagingStore(TableServiceClient tableServiceCli
         {
             try
             {
-                await _table.SubmitTransactionAsync(pack.SelectMany(group => group.Actions), cancellationToken);
+                await _table.SubmitRecoverableAsync([.. pack.SelectMany(group => group.Actions)], cancellationToken);
             }
             catch (TableTransactionFailedException exception) when (MapFailure(exception.Status) is { } failure)
             {
@@ -306,7 +306,7 @@ public sealed class TableTransferStagingStore(TableServiceClient tableServiceCli
         {
             try
             {
-                await _table.SubmitTransactionAsync(group.Actions, cancellationToken);
+                await _table.SubmitRecoverableAsync(group.Actions, cancellationToken);
             }
             catch (TableTransactionFailedException exception) when (MapFailure(exception.Status) is { } failure)
             {

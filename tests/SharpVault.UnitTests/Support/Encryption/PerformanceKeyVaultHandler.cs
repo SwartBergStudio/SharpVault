@@ -50,6 +50,8 @@ internal sealed class PerformanceKeyVaultHandler : HttpMessageHandler, IKeyVault
 
     public CryptographyClient GetClient(Uri keyId) => _factory.GetClient(keyId);
 
+    public CryptographyClient CreateClient(Uri keyId) => _factory.CreateClient(keyId);
+
     public void ResetCounts() => _requests.Clear();
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

@@ -6,7 +6,9 @@ using System.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using SharpVault.Application.Common.Interfaces;
+using SharpVault.Domain.Audit;
 using SharpVault.Domain.Transfers;
+using SharpVault.Domain.Users;
 using SharpVault.Dtos;
 using SharpVault.Dtos.Transfers;
 using SharpVault.Dtos.Vault;
@@ -100,6 +102,26 @@ public sealed class TransferReleaseWindowTests(ApiTestFactory factory) : Transfe
         Assert.Equal(TransferStateDto.Completed, settled.State);
         var targetFolders = Ok(await ApiAs(TestUsers.OtherUser).ListFoldersAsync()).Items;
         Assert.Contains(targetFolders, folder => folder.Name == CreatedFolderName);
+    }
+
+    [Fact]
+    public async Task ApproverLockedAfterReleaseStarted_TransferStillCompletesAndIsNeverBlocked()
+    {
+        var setup = await SetUpSelectionAsync();
+
+        var (settled, fired, accepted) = await RunWindowScenarioAsync(setup.Folder.Id, async () =>
+        {
+            await SetUserStatusAsync(TestUsers.SecondAdmin.ObjectId, UserStatus.Locked);
+            return true;
+        });
+
+        Assert.True(fired, "The release-window hook never ran.");
+        Assert.True(accepted, "The release-window action failed.");
+        Assert.Equal(TransferStateDto.Completed, settled.State);
+        Assert.Empty(await VaultAuditRowsAsync(AuditEventType.TransferBlocked));
+        var targetIds = (await ListAllSecretsAsync(TestUsers.OtherUser)).Select(item => item.Id).ToHashSet();
+        Assert.Contains(setup.X.Id, targetIds);
+        Assert.Contains(setup.Y.Id, targetIds);
     }
 
     private async Task<WindowRun> RunWindowScenarioAsync(Guid folderId, Func<Task<bool>> inWindow)

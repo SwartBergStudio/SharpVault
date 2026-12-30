@@ -18,7 +18,7 @@ public sealed class WebGatewayStartupTests(WebTestFactory factory)
             builder.UseSetting("WebGateway:Key", string.Empty);
         });
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.Null(exception);
     }

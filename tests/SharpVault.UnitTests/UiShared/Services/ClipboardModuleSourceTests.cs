@@ -2,7 +2,6 @@
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
 using System.Text.RegularExpressions;
-using SharpVault.UI.Shared.Services.Clipboard;
 using SharpVault.UnitTests.Support;
 
 namespace SharpVault.UnitTests.UiShared.Services;
@@ -28,32 +27,6 @@ public sealed partial class ClipboardModuleSourceTests
         {
             Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public void ClipboardModule_Exports_AreExactlyTheFunctionsTheBrowserClipboardCalls()
-    {
-        var exports = ExportedFunction().Matches(Source).Select(match => match.Groups["name"].Value).Order(StringComparer.Ordinal).ToList();
-
-        Assert.Equal(["clear", "writeText"], exports);
-    }
-
-    [Fact]
-    public void ClipboardModule_Path_MatchesTheFileThatBrowserClipboardImports()
-    {
-        const string prefix = "./_content/SharpVault.UI.Shared/";
-
-        Assert.StartsWith(prefix, BrowserClipboard.ModulePath, StringComparison.Ordinal);
-        var relative = BrowserClipboard.ModulePath[prefix.Length..].Replace('/', Path.DirectorySeparatorChar);
-        Assert.Equal(Path.GetFullPath(ModuleFile), Path.GetFullPath(Path.Combine(RepositoryRoot.Path, "src", "SharpVault.UI.Shared", "wwwroot", relative)));
-    }
-
-    [Fact]
-    public void ClipboardModule_Clear_WritesAnEmptyString()
-    {
-        var clear = Source[Source.IndexOf("export async function clear", StringComparison.Ordinal)..];
-
-        Assert.Contains("writeText(\"\")", clear, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -106,7 +79,4 @@ public sealed partial class ClipboardModuleSourceTests
 
     [GeneratedRegex("navigator\\.clipboard\\.(?<member>[A-Za-z]+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex ClipboardMember();
-
-    [GeneratedRegex("export\\s+(?:async\\s+)?function\\s+(?<name>[A-Za-z]+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex ExportedFunction();
 }

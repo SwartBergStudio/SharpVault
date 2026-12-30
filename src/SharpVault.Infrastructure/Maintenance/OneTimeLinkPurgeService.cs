@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SharpVault.Application.Common.Diagnostics;
 using SharpVault.Application.Features.OneTimeLinks.Common;
 
 namespace SharpVault.Infrastructure.Maintenance;
@@ -12,7 +13,8 @@ public sealed partial class OneTimeLinkPurgeService(
     IOneTimeLinkPurger purger,
     IOptions<OneTimeLinkOptions> options,
     TimeProvider timeProvider,
-    ILogger<OneTimeLinkPurgeService> logger) : BackgroundService
+    ILogger<OneTimeLinkPurgeService> logger,
+    SharpVaultMetrics metrics) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -43,9 +45,11 @@ public sealed partial class OneTimeLinkPurgeService(
         try
         {
             await purger.PurgeExpiredAsync(cancellationToken);
+            metrics.JobRunCompleted(BackgroundJobNames.OneTimeLinkPurge);
         }
         catch (Exception exception) when (!(exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
+            metrics.JobRunFailed(BackgroundJobNames.OneTimeLinkPurge);
             LogPurgeFailed(logger, exception.GetType().Name);
         }
     }

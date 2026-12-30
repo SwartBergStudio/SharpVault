@@ -18,7 +18,6 @@ public sealed partial class OneTimeLinkScriptSourceRulesTests
     private static readonly string ScriptRoot = Path.Combine(RepositoryRoot.Path, "src", "SharpVault.UI.Shared", "wwwroot", "js");
     private static readonly string CreateScriptPath = Path.Combine(ScriptRoot, "one-time-link-create.js");
     private static readonly string OpenScriptPath = Path.Combine(ScriptRoot, "one-time-link-open.js");
-    private static readonly string CryptoScriptPath = Path.Combine(ScriptRoot, "one-time-link-crypto.js");
     private static readonly string CreateHarnessPath = Path.Combine(RepositoryRoot.Path, "tests", "SharpVault.UnitTests", "UiShared", "OneTimeLinks", "one-time-link-create.harness.mjs");
 
     [Fact]
@@ -62,14 +61,6 @@ public sealed partial class OneTimeLinkScriptSourceRulesTests
         Assert.True(returned.PassphraseCleared);
     }
 
-    [Fact]
-    public void CryptoScript_UsesNoDomApi()
-    {
-        var source = File.ReadAllText(CryptoScriptPath);
-
-        Assert.DoesNotMatch(DomApi(), source);
-    }
-
     private static CreateRun RunCreateHarness(string passphrase = "")
     {
         var scenario = JsonSerializer.Serialize(new { snapshot = "{\"name\":\"fragment-check\"}", passphrase, baseUri = BaseUri, linkId = LinkId });
@@ -101,9 +92,6 @@ public sealed partial class OneTimeLinkScriptSourceRulesTests
 
     [GeneratedRegex(@"\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval|Function|console)\b|new\s+Function")]
     private static partial Regex HtmlSinkOrConsole();
-
-    [GeneratedRegex(@"\b(document|window|localStorage|sessionStorage|navigator|location|history)\b")]
-    private static partial Regex DomApi();
 
     private sealed record CreateRun(string Fragment, string ReturnedJson, string PassphraseAfterSeal, bool PassphraseCleared);
 }

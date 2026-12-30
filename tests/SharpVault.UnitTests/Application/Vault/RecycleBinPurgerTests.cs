@@ -122,20 +122,14 @@ public sealed class RecycleBinPurgerTests
     private static Folder ExpiredFolder(Guid owner) => VaultSamples.RecycledFolder(owner);
 
     [Fact]
-    public void LeaseName_TiesTheApplicationAndInfrastructureConstants()
-    {
-        Assert.Equal(MaintenanceKeys.RecycleBinPurgeLease, RecycleBinPurger.LeaseName);
-    }
-
-    [Fact]
-    public async Task PurgeExpiredAsync_AcquiresTheLeaseUnderTheInfrastructureLeaseName()
+    public async Task PurgeExpiredAsync_AcquiresTheLeaseUnderItsLeaseName()
     {
         GivenLease();
         GivenUserPages(([], null));
 
         await Purger().PurgeExpiredAsync(TestContext.Current.CancellationToken);
 
-        await _leases.Received(1).TryAcquireAsync(MaintenanceKeys.RecycleBinPurgeLease, Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        await _leases.Received(1).TryAcquireAsync(RecycleBinPurger.LeaseName, Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

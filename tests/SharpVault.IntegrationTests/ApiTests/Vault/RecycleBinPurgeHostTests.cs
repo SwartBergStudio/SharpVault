@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using SharpVault.Infrastructure.Maintenance;
+using SharpVault.Infrastructure.Storage;
 using SharpVault.IntegrationTests.Factories;
 using SharpVault.IntegrationTests.Storage;
 
@@ -15,13 +16,16 @@ namespace SharpVault.IntegrationTests.ApiTests.Vault;
 [Collection(nameof(StorageTestGroup))]
 public sealed partial class RecycleBinPurgeHostTests(ApiTestFactory factory) : VaultTestBase(factory)
 {
+    private const string RestoreMarkerPath = $"(PartitionKey='{RestoreMarkerKeys.PartitionKey}',RowKey='{RestoreMarkerKeys.RowKey}')";
+
     private static readonly TimeSpan PollTimeout = TimeSpan.FromSeconds(60);
 
     [GeneratedRegex(@"^/[^/]+/Maintenance(\(|$)", RegexOptions.CultureInvariant)]
     private static partial Regex MaintenancePath();
 
     private IReadOnlyList<RecordedStorageRequest> MaintenanceCalls() =>
-        [.. StorageRequests.Requests.Where(request => MaintenancePath().IsMatch(request.Path))];
+        [.. StorageRequests.Requests.Where(request =>
+            MaintenancePath().IsMatch(request.Path) && !request.Path.Contains(RestoreMarkerPath, StringComparison.Ordinal))];
 
     private static RecycleBinPurgeService PurgeServiceOf(WebApplicationFactory<Program> host) =>
         host.Services.GetServices<IHostedService>().OfType<RecycleBinPurgeService>().Single();

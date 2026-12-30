@@ -42,7 +42,7 @@ jobs:
       - name: Test
         run: >
           dotnet test SharpVault.slnx -c Release --no-build
-          --filter "Category!=Performance&Category!=E2E&Category!=SiteTour"
+          --filter "Category!=Performance&Category!=E2E&Category!=SiteTour&Category!=Container"
           --settings tests/coverage.runsettings
           --collect "XPlat Code Coverage"
           --results-directory TestResults
@@ -78,6 +78,35 @@ jobs:
         run: dotnet test SharpVault.slnx -c Release --filter "Category=Performance"
       - name: Benchmarks smoke run
         run: dotnet run -c Release --project tests/SharpVault.Benchmarks -- --filter '*' --job dry
+
+  containers:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Create container output folder
+        run: mkdir -p "$RUNNER_TEMP/containers"
+      - name: Publish API image archive
+        run: >
+          dotnet publish src/SharpVault.Api/SharpVault.Api.csproj -c Release --os linux --arch x64
+          -t:PublishContainer -p:ContainerArchiveOutputPath=$RUNNER_TEMP/containers/sharpvault-api.tar.gz
+          -p:ContainerImageTag=ci
+      - name: Publish Web image archive
+        run: >
+          dotnet publish src/SharpVault.Web/SharpVault.Web.csproj -c Release --os linux --arch x64
+          -t:PublishContainer -p:ContainerArchiveOutputPath=$RUNNER_TEMP/containers/sharpvault-web.tar.gz
+          -p:ContainerImageTag=ci
+      - name: Publish Backup image archive
+        run: >
+          dotnet publish src/SharpVault.Backup/SharpVault.Backup.csproj -c Release --os linux --arch x64
+          -t:PublishContainer -p:ContainerArchiveOutputPath=$RUNNER_TEMP/containers/sharpvault-backup.tar.gz
+          -p:ContainerImageTag=ci
+      - name: Container output tests
+        run: dotnet test tests/SharpVault.IntegrationTests -c Release --filter Category=Container
 
   e2e:
     needs: build-and-test

@@ -26,18 +26,24 @@ public sealed class UserAccessGateRoleTests : IDisposable
     private readonly FakeTimeProvider _time = new(Start);
     private readonly UserAccessOptions _options = new() { CacheTtl = TimeSpan.FromSeconds(5) };
     private readonly UserAccessCache _cache;
+    private readonly LockedAccessAuditThrottle _throttle;
     private readonly UserAccessGate _gate;
     private readonly Guid _userId = Guid.NewGuid();
 
     public UserAccessGateRoleTests()
     {
         _cache = new UserAccessCache(Options.Create(_options), _time);
-        _gate = new UserAccessGate(_store, _audit, _cache, _time, Options.Create(_options), new RecordingLogger<UserAccessGate>());
+        _throttle = new LockedAccessAuditThrottle(Options.Create(_options), _time);
+        _gate = new UserAccessGate(_store, _audit, _cache, _throttle, _time, Options.Create(_options), new RecordingLogger<UserAccessGate>());
         _store.AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>()).Returns(StoreWriteResult.Written);
         _store.ReplaceAsync(Arg.Any<User>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(StoreWriteResult.Written);
     }
 
-    public void Dispose() => _cache.Dispose();
+    public void Dispose()
+    {
+        _cache.Dispose();
+        _throttle.Dispose();
+    }
 
     [Fact]
     public async Task Gate_FirstAdminToken_WritesTheFlagOnce()

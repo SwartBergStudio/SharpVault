@@ -36,4 +36,12 @@ public sealed class InterleavingUserStore(
 
     public Task<IReadOnlyList<User>> ListAdminsAsync(int limit, CancellationToken cancellationToken) =>
         inner.ListAdminsAsync(limit, cancellationToken);
+
+    public Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken) =>
+        inner.GetDisplayNamesAsync(userIds, cancellationToken);
+
+    public Task<IReadOnlyDictionary<Guid, string>> ListDisplayNamesAsync(int maxPages, CancellationToken cancellationToken) =>
+        inner.ListDisplayNamesAsync(maxPages, cancellationToken);
 }

@@ -5,5 +5,5 @@ namespace SharpVault.IntegrationTests.Factories;
 
 public static class TestContainerImages
 {
-    public const string Azurite = "mcr.microsoft.com/azure-storage/azurite:3.35.0";
+    public const string Azurite = "mcr.microsoft.com/azure-storage/azurite:3.37.0";
 }

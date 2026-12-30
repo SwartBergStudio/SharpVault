@@ -13,5 +13,9 @@ public interface IAdminUsersApiClient
 
     Task<ApiResponse<UserSummaryDto>> UnlockAsync(Guid userId, LockUserRequestDto request, CancellationToken cancellationToken);
 
+    Task<ApiResponse<UserSummaryDto>> ScheduleLockAsync(Guid userId, ScheduleLockRequestDto request, CancellationToken cancellationToken);
+
+    Task<ApiResponse<UserSummaryDto>> CancelScheduledLockAsync(Guid userId, Guid scheduleId, LockUserRequestDto request, CancellationToken cancellationToken);
+
     Task<ApiResponse<UserCountsDto>> GetCountsAsync(Guid userId, CancellationToken cancellationToken);
 }

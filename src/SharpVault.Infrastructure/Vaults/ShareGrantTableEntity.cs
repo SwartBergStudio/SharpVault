@@ -3,10 +3,11 @@
 
 using Azure;
 using Azure.Data.Tables;
+using SharpVault.Infrastructure.Storage;
 
 namespace SharpVault.Infrastructure.Vaults;
 
-internal sealed class ShareGrantTableEntity : ITableEntity
+internal sealed class ShareGrantTableEntity : ITableEntity, IWriteStamped
 {
     public string PartitionKey { get; set; } = string.Empty;
 
@@ -15,6 +16,8 @@ internal sealed class ShareGrantTableEntity : ITableEntity
     public DateTimeOffset? Timestamp { get; set; }
 
     public ETag ETag { get; set; }
+
+    public string? WriteId { get; set; }
 
     public string ItemKind { get; set; } = string.Empty;
 

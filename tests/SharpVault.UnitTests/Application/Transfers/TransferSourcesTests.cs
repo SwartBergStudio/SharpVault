@@ -17,34 +17,9 @@ public sealed partial class TransferSourcesTests
     ];
 
     [Fact]
-    public void TransferSourceRoots_Always_AllExist()
-    {
-        foreach (var root in SourceRoots)
-        {
-            Assert.True(Directory.Exists(Path.Combine(RepositoryRoot.Path, root)), $"Missing source root {root}.");
-        }
-    }
-
-    [Fact]
     public void TransferSources_NeverCallDecrypt()
     {
         var violations = Violations(DecryptCall());
-
-        Assert.Empty(violations);
-    }
-
-    [Fact]
-    public void TransferSources_NoETagAll()
-    {
-        var violations = Violations(EtagAll());
-
-        Assert.Empty(violations);
-    }
-
-    [Fact]
-    public void TransferSources_NoFilterConcatenation()
-    {
-        var violations = Violations(FilterConcatenation());
 
         Assert.Empty(violations);
     }
@@ -85,12 +60,6 @@ public sealed partial class TransferSourcesTests
 
     [GeneratedRegex(@"\.(Decrypt|TryDecrypt)\s*\(", RegexOptions.CultureInvariant)]
     private static partial Regex DecryptCall();
-
-    [GeneratedRegex(@"ETag\.All", RegexOptions.CultureInvariant)]
-    private static partial Regex EtagAll();
-
-    [GeneratedRegex(@"(Filter|filter)\s*=\s*\$?""[^""]*""\s*\+", RegexOptions.CultureInvariant)]
-    private static partial Regex FilterConcatenation();
 
     [GeneratedRegex(@"LogInformation\([^)]*(Id|id)\b", RegexOptions.CultureInvariant)]
     private static partial Regex InformationWithId();

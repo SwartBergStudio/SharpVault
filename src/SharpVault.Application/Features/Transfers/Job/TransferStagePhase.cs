@@ -17,7 +17,6 @@ public sealed class TransferStagePhase(
     ITransferStagingStore staging,
     IEnvelopeEncryptor encryptor,
     VaultKeyRingService keyRings,
-    TransferGate gate,
     TransferPreflightPhase preflight,
     AdminAuditWriter audit,
     TimeProvider timeProvider)
@@ -32,9 +31,8 @@ public sealed class TransferStagePhase(
             }
         }
 
-        if (await gate.CheckAsync(cursor.Job, checkFolderLimit: true, cancellationToken) is { } reason)
+        if (!await preflight.GateHoldsAsync(cursor, checkFolderLimit: true, cancellationToken))
         {
-            await preflight.BlockAsync(cursor, reason, cancellationToken);
             return;
         }
 

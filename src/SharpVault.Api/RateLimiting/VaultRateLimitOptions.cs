@@ -11,6 +11,8 @@ public sealed class VaultRateLimitOptions
 
     public int RevealsPerMinute { get; set; } = 60;
 
+    public bool SharedReveals { get; set; } = true;
+
     public int ShareWritesPerMinute { get; set; } = 120;
 
     public int DirectorySearchesPerMinute { get; set; } = 30;
@@ -18,4 +20,8 @@ public sealed class VaultRateLimitOptions
     public int AdminActionsPerMinute { get; set; } = 120;
 
     public int OneTimeLinkOpensPerMinute { get; set; } = 20;
+
+    public int AuditSearchesPerMinute { get; set; } = 60;
+
+    public int AuditExportsPerMinute { get; set; } = 5;
 }

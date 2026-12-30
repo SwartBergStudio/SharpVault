@@ -69,7 +69,7 @@ public sealed class EntraModeWebIsolationTests(WebTestFactory factory)
             builder.UseSetting("AzureAd:ClientId", string.Empty);
         });
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EntraRequired, invalid.Message);
@@ -85,7 +85,7 @@ public sealed class EntraModeWebIsolationTests(WebTestFactory factory)
             builder.UseSetting("AzureAd:ClientId", string.Empty);
         });
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(ClientIdRequired, invalid.Message);
@@ -102,7 +102,7 @@ public sealed class EntraModeWebIsolationTests(WebTestFactory factory)
             builder.UseSetting("AzureAd:ClientId", string.Empty);
         });
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(EntraRequired, invalid.Message);

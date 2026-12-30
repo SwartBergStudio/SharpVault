@@ -136,7 +136,7 @@ public sealed class LocalApiTests(LocalApiTestFactory factory) : IAsyncLifetime
     {
         var rows = await ReadUsersAsync();
 
-        var allowed = new[] { "PartitionKey", "RowKey", "Timestamp", "odata.etag", UserColumns.DisplayName, UserColumns.Email, UserColumns.Status, UserColumns.CreatedAt, UserColumns.LastSignInAt, UserColumns.IsAdmin, UserColumns.RoleObservedAt };
+        var allowed = new[] { "PartitionKey", "RowKey", "Timestamp", "odata.etag", UserColumns.DisplayName, UserColumns.Email, UserColumns.Status, UserColumns.CreatedAt, UserColumns.LastSignInAt, UserColumns.IsAdmin, UserColumns.RoleObservedAt, UserColumns.WriteId };
         foreach (var row in rows)
         {
             Assert.All(row.Keys, key => Assert.Contains(key, allowed));
@@ -201,7 +201,7 @@ public sealed class LocalApiTests(LocalApiTestFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Me_SeededUserFirstRequest_CompletesUnder500MillisecondsWithThreeStorageCalls()
+    public async Task Me_SeededUserFirstRequest_CompletesUnder500MillisecondsWithFourStorageCalls()
     {
         using var client = factory.CreateClientForAccount(LocalAccounts.UserOne);
         await factory.CreateUnauthenticatedClient().GetAsync("/health", TestContext.Current.CancellationToken);
@@ -212,7 +212,8 @@ public sealed class LocalApiTests(LocalApiTestFactory factory) : IAsyncLifetime
         stopwatch.Stop();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(3, factory.StorageRequests.Count);
+        Assert.Equal(4, factory.StorageRequests.Count);
+        Assert.Single(factory.StorageRequests.Requests, request => request.Method == "GET" && request.Path.Contains(TableNames.Settings, StringComparison.Ordinal));
         Assert.Empty(factory.StorageRequests.QueriesWithoutPartitionKey());
         Assert.True(stopwatch.Elapsed < TimeSpan.FromMilliseconds(500));
     }

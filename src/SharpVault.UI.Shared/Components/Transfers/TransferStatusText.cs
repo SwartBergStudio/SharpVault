@@ -41,6 +41,7 @@ public static class TransferStatusText
         TransferBlockReasonDto.ApproverNoLongerAdmin => "The approver is no longer an administrator.",
         TransferBlockReasonDto.SourceMissing => "The source user no longer exists.",
         TransferBlockReasonDto.SourceNotLocked => "The source user must be locked for this reason.",
+        TransferBlockReasonDto.SourceLockPending => "The source user's scheduled lock has not been applied yet.",
         TransferBlockReasonDto.TargetMissing => "The target user no longer exists.",
         TransferBlockReasonDto.TargetLocked => "The target user is locked.",
         TransferBlockReasonDto.TargetFolderLimit => "The target would have more folders than the limit allows.",

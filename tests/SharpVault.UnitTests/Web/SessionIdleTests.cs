@@ -98,7 +98,7 @@ public sealed class SessionIdleTests
     private static ISharedSessionClient ActiveShared()
     {
         var shared = Substitute.For<ISharedSessionClient>();
-        shared.CheckAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(SharedSessionState.Active));
+        shared.CheckAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new SharedSessionCheck(SharedSessionState.Active, null)));
         return shared;
     }
 
@@ -114,6 +114,7 @@ public sealed class SessionIdleTests
         var validator = Substitute.For<ISessionValidator>();
         validator.IsActiveAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));
         tracker = new CircuitActivityTracker(map);
-        return new SessionRevalidator(validator, shared, Substitute.For<ISessionRevocationStore>(), tracker, Options.Create(new IdleLockOptions()));
+        var pending = new PendingSharedRevocations(TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<PendingSharedRevocations>.Instance);
+        return new SessionRevalidator(validator, shared, Substitute.For<ISessionRevocationStore>(), tracker, new IdleTimeoutState(Options.Create(new IdleLockOptions())), pending);
     }
 }

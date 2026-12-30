@@ -19,6 +19,8 @@ public sealed class HttpContextCurrentUser(IHttpContextAccessor accessor, EntraA
 
     public bool IsAdmin => Identity.IsAdmin;
 
+    public bool IsMember => Identity.AccountKind == AccountKind.Member;
+
     private SignedInIdentity Identity => _identity ??= Read();
 
     private SignedInIdentity Read()

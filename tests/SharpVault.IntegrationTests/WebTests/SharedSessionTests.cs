@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using SharpVault.Authentication.Local;
 using SharpVault.Dtos.Users;
 using SharpVault.IntegrationTests.Factories;
@@ -33,6 +34,10 @@ public sealed partial class SharedSessionTests(LocalApiTestFactory api) : IDispo
     private static readonly TimeSpan RevokeLimit = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan SignOutMargin = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan SharedRevokeLimit = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan RetryWaitLimit = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan RetryPollInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan IdleWindow = TimeSpan.FromMinutes(20);
+    private static readonly TimeSpan TokenClockSlack = TimeSpan.FromSeconds(25);
 
     private readonly List<LocalWebTestFactory> _hosts = [];
 
@@ -186,6 +191,54 @@ public sealed partial class SharedSessionTests(LocalApiTestFactory api) : IDispo
         Assert.True(stopwatch.Elapsed < RevokeLimit + SignOutMargin, $"Sign-out took {stopwatch.Elapsed.TotalSeconds:F1} s.");
     }
 
+    [Fact]
+    public async Task SignOut_SharedRevokeFailed_Enqueues()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var flaky = new FlakyRevokeState(failures: 1);
+        var web = NewHost(clock, inner => new FlakyRevokeClient(inner, flaky));
+        await api.ResetAndSeedAsync(TestContext.Current.CancellationToken);
+        var session = await SignInAsync(web, LocalAccounts.UserOne);
+
+        var response = await SignOutAsync(web, session);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(1, flaky.RevokeCalls);
+        Assert.Single(web.Services.GetRequiredService<PendingSharedRevocations>().TakeDue(clock.GetUtcNow().AddMinutes(10)));
+    }
+
+    [Fact]
+    public async Task IdleEnd_SharedRevokeFailsOnce_OtherInstanceEndsTheSessionAfterRetry()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow - IdleWindow);
+        var flaky = new FlakyRevokeState(failures: 1);
+        var first = NewHost(clock, inner => new FlakyRevokeClient(inner, flaky));
+        var second = NewHost();
+        await api.ResetAndSeedAsync(TestContext.Current.CancellationToken);
+        var session = await SignInAsync(first, LocalAccounts.UserOne);
+        var principal = Unprotect(first, session.Cookie);
+        using (var scope = first.Services.CreateScope())
+        {
+            var revalidator = scope.ServiceProvider.GetRequiredService<SessionRevalidator>();
+            Assert.True(await revalidator.IsStillValidAsync(principal, TestContext.Current.CancellationToken));
+            clock.Advance(IdleWindow - TokenClockSlack);
+            Assert.False(await revalidator.IsStillValidAsync(principal, TestContext.Current.CancellationToken));
+        }
+
+        Assert.Equal(1, flaky.RevokeCalls);
+        Assert.True(await IsStillValidOnAsync(second, principal));
+
+        clock.Advance(PendingSharedRevocations.RetryPeriod);
+        var deadline = DateTimeOffset.UtcNow + RetryWaitLimit;
+        while (await IsStillValidOnAsync(second, principal))
+        {
+            Assert.True(DateTimeOffset.UtcNow < deadline, $"The other instance still sees the session after the retry window. Revoke calls: {flaky.RevokeCalls}.");
+            await Task.Delay(RetryPollInterval, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(2, flaky.RevokeCalls);
+    }
+
     private sealed class HangingHandler : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -195,12 +248,49 @@ public sealed partial class SharedSessionTests(LocalApiTestFactory api) : IDispo
         }
     }
 
-    private LocalWebTestFactory NewHost()
+    private LocalWebTestFactory NewHost(TimeProvider? clock = null, Func<ISharedSessionClient, ISharedSessionClient>? decorate = null)
     {
-        var host = new LocalWebTestFactory();
+        var host = new LocalWebTestFactory { Clock = clock, SharedSessionDecorator = decorate };
         host.UseApi(api);
         _hosts.Add(host);
         return host;
+    }
+
+    private static async Task<bool> IsStillValidOnAsync(LocalWebTestFactory host, ClaimsPrincipal principal)
+    {
+        using var scope = host.Services.CreateScope();
+        var revalidator = scope.ServiceProvider.GetRequiredService<SessionRevalidator>();
+        return await revalidator.IsStillValidAsync(principal, TestContext.Current.CancellationToken);
+    }
+
+    private sealed class FlakyRevokeState(int failures)
+    {
+        private int _failuresLeft = failures;
+        private int _revokeCalls;
+
+        public int RevokeCalls => Volatile.Read(ref _revokeCalls);
+
+        public bool ShouldFail()
+        {
+            Interlocked.Increment(ref _revokeCalls);
+            return Interlocked.Decrement(ref _failuresLeft) >= 0;
+        }
+    }
+
+    private sealed class FlakyRevokeClient(ISharedSessionClient inner, FlakyRevokeState state) : ISharedSessionClient
+    {
+        public Task<SharedSessionCheck> CheckAsync(ClaimsPrincipal principal, CancellationToken cancellationToken) =>
+            inner.CheckAsync(principal, cancellationToken);
+
+        public async Task<SharedRevokeOutcome> RevokeAsync(ClaimsPrincipal principal, HeldAccessToken held, CancellationToken cancellationToken)
+        {
+            if (state.ShouldFail())
+            {
+                return SharedRevokeOutcome.Failed;
+            }
+
+            return await inner.RevokeAsync(principal, held, cancellationToken);
+        }
     }
 
     private static string CookieValue(HttpResponseMessage response)

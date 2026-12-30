@@ -7,8 +7,6 @@ namespace SharpVault.UI.Shared.Theming;
 
 public static class SharpVaultTheme
 {
-    public const string MonoFontFamily = "JetBrains Mono";
-
     public static MudTheme Instance { get; } = Build();
 
     private static MudTheme Build() => new()

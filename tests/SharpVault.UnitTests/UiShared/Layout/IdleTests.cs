@@ -3,6 +3,7 @@
 
 using System.Security.Claims;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
@@ -23,6 +24,7 @@ public sealed class IdleTests : ShellTestContext
     {
         Authorization.SetAuthorized(DisplayName);
 
+        SetRendererInfo(new RendererInfo("Server", true));
         Render<IdleLock>();
 
         IdleMonitor.Received(1).StartAsync("sign-out-form", DefaultTimeout, Arg.Any<string?>(), Arg.Any<CancellationToken>());
@@ -34,6 +36,7 @@ public sealed class IdleTests : ShellTestContext
         Authorization.SetAuthorized(DisplayName);
         IdleOptions.Timeout = TimeSpan.FromMinutes(3);
 
+        SetRendererInfo(new RendererInfo("Server", true));
         Render<IdleLock>();
 
         IdleMonitor.Received(1).StartAsync(Arg.Any<string>(), TimeSpan.FromMinutes(3), Arg.Any<string?>(), Arg.Any<CancellationToken>());
@@ -42,6 +45,7 @@ public sealed class IdleTests : ShellTestContext
     [Fact]
     public void IdleLock_SignedOut_NeverStartsTheModule()
     {
+        SetRendererInfo(new RendererInfo("Server", true));
         Render<IdleLock>();
 
         _ = IdleMonitor.DidNotReceive().StartAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
@@ -54,6 +58,7 @@ public sealed class IdleTests : ShellTestContext
         IdleMonitor.StartAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException(new JSException("The idle module was blocked")));
 
+        SetRendererInfo(new RendererInfo("Server", true));
         Render<IdleLock>();
 
         Assert.Contains("The idle monitor could not start", LogMessages);
@@ -63,6 +68,7 @@ public sealed class IdleTests : ShellTestContext
     public async Task IdleLock_Dispose_StopsTheModule()
     {
         Authorization.SetAuthorized(DisplayName);
+        SetRendererInfo(new RendererInfo("Server", true));
         Render<IdleLock>();
 
         await DisposeComponentsAsync();
@@ -76,6 +82,7 @@ public sealed class IdleTests : ShellTestContext
         Authorization.SetAuthorized(DisplayName);
         var gate = new TaskCompletionSource();
         IdleMonitor.StartAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(gate.Task);
+        SetRendererInfo(new RendererInfo("Server", true));
         var cut = Render<IdleLock>();
         cut.WaitForAssertion(() => IdleMonitor.Received(1).StartAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()));
 
@@ -92,6 +99,7 @@ public sealed class IdleTests : ShellTestContext
         var provider = Substitute.For<AuthenticationStateProvider>();
         provider.GetAuthenticationStateAsync().Returns(gate.Task);
         Services.AddSingleton(provider);
+        SetRendererInfo(new RendererInfo("Server", true));
         var cut = Render<IdleLock>();
         var afterRender = typeof(IdleLock).GetMethod("OnAfterRenderAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var pending = (Task)afterRender.Invoke(cut.Instance, [true])!;
@@ -102,6 +110,19 @@ public sealed class IdleTests : ShellTestContext
 
         _ = IdleMonitor.DidNotReceive().StartAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
         _ = IdleMonitor.DidNotReceive().StopAsync();
+    }
+
+    [Fact]
+    public async Task IdleLock_TimeoutChanged_RestartsMonitor()
+    {
+        Authorization.SetAuthorized(DisplayName);
+        SetRendererInfo(new RendererInfo("Server", true));
+        Render<IdleLock>();
+        var idle = Services.GetRequiredService<IdleTimeoutState>();
+
+        await idle.ApplyAsync(TimeSpan.FromMinutes(5));
+
+        _ = IdleMonitor.Received(1).StartAsync("sign-out-form", TimeSpan.FromMinutes(5), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

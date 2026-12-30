@@ -595,12 +595,12 @@ public sealed partial class TableVaultStore(TableServiceClient tableServiceClien
 
             try
             {
-                var response = await _table.SubmitTransactionAsync(actions, cancellationToken);
-                RecordETags(chunk, response.Value, etags);
+                var written = await _table.SubmitRecoverableAsync(actions, cancellationToken, VaultKeys.MovedRowKeyOf);
+                RecordETags(chunk, written, etags);
                 completed += chunk.ChangeIndexes.Count;
                 if (hasKeyRingTouch)
                 {
-                    keyRingETag = response.Value[0].Headers.ETag?.ToString() ?? keyRingETag;
+                    keyRingETag = written[0] ?? keyRingETag;
                     etags[0] = keyRingETag;
                 }
             }
@@ -635,13 +635,13 @@ public sealed partial class TableVaultStore(TableServiceClient tableServiceClien
         return actions;
     }
 
-    private static void RecordETags(PlannedTransaction chunk, IReadOnlyList<Response> responses, string?[] etags)
+    private static void RecordETags(PlannedTransaction chunk, IReadOnlyList<string?> written, string?[] etags)
     {
         for (var position = 0; position < chunk.ChangeIndexes.Count; position++)
         {
             if (chunk.PrimaryActionIndexes[position] is { } actionIndex)
             {
-                etags[chunk.ChangeIndexes[position]] = responses[actionIndex].Headers.ETag?.ToString();
+                etags[chunk.ChangeIndexes[position]] = written[actionIndex];
             }
         }
     }

@@ -2,8 +2,11 @@
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
 using System.Net;
+using SharpVault.Domain.Audit;
+using SharpVault.IntegrationTests.ApiTests.Audit;
 using SharpVault.IntegrationTests.Authentication;
 using SharpVault.IntegrationTests.Factories;
+using SharpVault.IntegrationTests.Storage;
 using SharpVault.IntegrationTests.Support;
 
 namespace SharpVault.IntegrationTests.ApiTests;
@@ -15,6 +18,8 @@ namespace SharpVault.IntegrationTests.ApiTests;
 [Trait("Category", "Security")]
 public sealed class AuthorizationMatrixTests(ApiTestFactory factory) : ApiSecurityTestBase(factory)
 {
+    private const string AuditEventTypeColumn = "EventType";
+
     private static readonly string[] AnonymousPaths = ["/health", "/alive", "/openapi/v1.json"];
 
     private static readonly string[] ProtectedPaths = [MePath, AdminUsersPath];
@@ -115,7 +120,7 @@ public sealed class AuthorizationMatrixTests(ApiTestFactory factory) : ApiSecuri
         var response = await client.GetAsync(path, cancellationToken);
 
         Assert.True(response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, $"Unexpected status {response.StatusCode}.");
-        Assert.Equal(0, StorageRequests.Count);
+        AssertDeniedFootprint(caller);
     }
 
     [Theory]
@@ -133,10 +138,12 @@ public sealed class AuthorizationMatrixTests(ApiTestFactory factory) : ApiSecuri
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         if (ReachesTheGate(caller, path))
         {
-            var read = Assert.Single(StorageRequests.Requests);
-            Assert.Equal("GET", read.Method);
+            var read = Assert.Single(StorageRequests.Requests, request => request.Method == "GET");
             Assert.Contains(user.ObjectId.ToString("D"), read.Path, StringComparison.Ordinal);
             Assert.False(read.IsEntityQuery);
+            var writes = WriteRequests();
+            Assert.InRange(writes.Count, 0, 1);
+            Assert.Equal(writes.Count, AuditApi.AuditTableRequests(writes).Count);
         }
         else
         {
@@ -145,7 +152,12 @@ public sealed class AuthorizationMatrixTests(ApiTestFactory factory) : ApiSecuri
 
         var after = await RequireUserRowAsync(user.ObjectId);
         Assert.Equal(before.ETag, after.ETag);
-        Assert.Empty(await ListAuditRowsAsync());
+        var deniedRows = await ListAuditRowsAsync();
+        Assert.InRange(deniedRows.Count, 0, 1);
+        Assert.All(deniedRows, row => Assert.Equal(nameof(AuditEventType.LockedUserDenied), row[AuditEventTypeColumn]));
+
+        using var repeat = await client.GetAsync(path, cancellationToken);
+        Assert.Equal(deniedRows.Count, (await ListAuditRowsAsync()).Count);
     }
 
     [Theory]
@@ -169,6 +181,17 @@ public sealed class AuthorizationMatrixTests(ApiTestFactory factory) : ApiSecuri
         Assert.Empty(UserAndAuditRequests());
     }
 
+    private void AssertDeniedFootprint(CallerKind caller)
+    {
+        if (caller == CallerKind.Guest)
+        {
+            SettingsReadAssertions.AssertOnlySettingsReads(StorageRequests.Requests);
+            return;
+        }
+
+        Assert.Equal(0, StorageRequests.Count);
+    }
+
     private void AssertStorageFootprint(CallerKind caller, string path, HttpStatusCode status)
     {
         if (AnonymousPaths.Contains(path))
@@ -185,16 +208,16 @@ public sealed class AuthorizationMatrixTests(ApiTestFactory factory) : ApiSecuri
 
         if (Locked.Contains(caller))
         {
-            var read = Assert.Single(StorageRequests.Requests);
-            Assert.Equal("GET", read.Method);
+            var read = Assert.Single(StorageRequests.Requests, request => request.Method == "GET");
             Assert.False(read.IsEntityQuery);
-            Assert.Empty(WriteRequests());
+            Assert.InRange(WriteRequests().Count, 0, 1);
+            Assert.Equal(WriteRequests().Count, AuditApi.AuditTableRequests(WriteRequests()).Count);
             return;
         }
 
         if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            Assert.Equal(0, StorageRequests.Count);
+            AssertDeniedFootprint(caller);
         }
     }
 

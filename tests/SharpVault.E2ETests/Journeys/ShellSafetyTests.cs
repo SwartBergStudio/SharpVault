@@ -84,6 +84,7 @@ public sealed class ShellSafetyTests(E2EHost host)
         var firstPage = await session.NewPageAsync();
         await firstPage.Clock.InstallAsync(new ClockInstallOptions { Time = signedInAt.ToString("O", CultureInfo.InvariantCulture) });
         await SignInAsync(firstPage, E2EAccounts.UserOne);
+        await new ShellPage(firstPage).WaitForRecordedActivityAsync();
         await firstPage.CloseAsync();
 
         var reopened = await session.NewPageAsync();

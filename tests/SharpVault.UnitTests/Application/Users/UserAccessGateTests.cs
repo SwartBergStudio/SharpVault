@@ -33,18 +33,38 @@ public sealed class UserAccessGateTests : IDisposable
     private readonly UserAccessOptions _options = new() { CacheTtl = TimeSpan.FromSeconds(5) };
     private readonly RecordingLogger<UserAccessGate> _logger = new();
     private readonly UserAccessCache _cache;
+    private readonly LockedAccessAuditThrottle _throttle;
     private readonly UserAccessGate _gate;
     private readonly Guid _userId = Guid.NewGuid();
 
     public UserAccessGateTests()
     {
         _cache = new UserAccessCache(Options.Create(_options), _time);
-        _gate = new UserAccessGate(_store, _audit, _cache, _time, Options.Create(_options), _logger);
+        _throttle = new LockedAccessAuditThrottle(Options.Create(_options), _time);
+        _gate = new UserAccessGate(_store, _audit, _cache, _throttle, _time, Options.Create(_options), _logger);
         _store.AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>()).Returns(StoreWriteResult.Written);
         _store.ReplaceAsync(Arg.Any<User>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(StoreWriteResult.Written);
     }
 
-    public void Dispose() => _cache.Dispose();
+    private void SignInWritesReturn(StoreWriteResult result, Action<User> onWrite)
+    {
+        _store.AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            onWrite(call.Arg<User>());
+            return result;
+        });
+        _store.ReplaceAsync(Arg.Any<User>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            onWrite(call.Arg<User>());
+            return result;
+        });
+    }
+
+    public void Dispose()
+    {
+        _cache.Dispose();
+        _throttle.Dispose();
+    }
 
     [Fact]
     public async Task CheckAsync_NewUser_AddsActiveRowThenAppendsSignInAndAllows()
@@ -69,13 +89,72 @@ public sealed class UserAccessGateTests : IDisposable
         await _audit.Received(1).AppendAsync(Arg.Any<AuditEntry>(), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [Trait("Category", "Security")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CheckAsync_RequestDroppedAfterSignInWrite_StillAuditsSignIn(bool newUser)
+    {
+        using var request = new CancellationTokenSource();
+        StoredRowIs(newUser ? null : Stored(UserStatus.Active, Start.AddDays(-2)));
+        SignInWritesReturn(StoreWriteResult.Written, _ => request.Cancel());
+        var audited = new List<AuditEntry>();
+        _audit.AppendAsync(Arg.Any<AuditEntry>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+            audited.Add(call.Arg<AuditEntry>());
+            return Task.CompletedTask;
+        });
+
+        await Record.ExceptionAsync(() => _gate.CheckAsync(SignedIn(), request.Token));
+
+        Assert.Equal(AuditEventType.SignIn, Assert.Single(audited).EventType);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CheckAsync_RequestDroppedBeforeSignInWrite_WritesNothing(bool newUser)
+    {
+        using var request = new CancellationTokenSource();
+        await request.CancelAsync();
+        StoredRowIs(newUser ? null : Stored(UserStatus.Active, Start.AddDays(-2)));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _gate.CheckAsync(SignedIn(), request.Token));
+
+        await _store.DidNotReceive().AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+        await _store.DidNotReceive().ReplaceAsync(Arg.Any<User>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _audit.DidNotReceive().AppendAsync(Arg.Any<AuditEntry>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [Trait("Category", "Security")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CheckAsync_SignInWriteConflictReloadedRowHasSameSignInTime_WritesNoSignInAudit(bool newUser)
+    {
+        var row = newUser ? null : Stored(UserStatus.Active, Start.AddDays(-2));
+        _store.GetAsync(_userId, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(row));
+        SignInWritesReturn(
+            newUser ? StoreWriteResult.AlreadyExists : StoreWriteResult.Conflict,
+            written => row = new Versioned<User>(written, "etag-2"));
+
+        var decision = await _gate.CheckAsync(SignedIn(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(UserAccessDecision.Allowed, decision);
+        Assert.Equal(Start, row!.Value.LastSignInAt);
+        await _audit.DidNotReceive().AppendAsync(
+            Arg.Is<AuditEntry>(entry => entry.EventType == AuditEventType.SignIn),
+            Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     [Trait("Category", "Security")]
     public async Task CheckAsync_NewUserAddRaceLost_ReloadsAndDoesNotAudit()
     {
         _store.GetAsync(_userId, Arg.Any<CancellationToken>()).Returns(
             Task.FromResult<Versioned<User>?>(null),
-            Task.FromResult<Versioned<User>?>(Stored(UserStatus.Active, Start)));
+            Task.FromResult<Versioned<User>?>(Stored(UserStatus.Active, Start.AddSeconds(-1))));
         _store.AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>()).Returns(StoreWriteResult.AlreadyExists);
 
         var decision = await _gate.CheckAsync(SignedIn(), TestContext.Current.CancellationToken);
@@ -91,13 +170,18 @@ public sealed class UserAccessGateTests : IDisposable
     {
         _store.GetAsync(_userId, Arg.Any<CancellationToken>()).Returns(
             Task.FromResult<Versioned<User>?>(null),
-            Task.FromResult<Versioned<User>?>(Stored(UserStatus.Locked, Start)));
+            Task.FromResult<Versioned<User>?>(Stored(UserStatus.Locked, Start.AddSeconds(-1))));
         _store.AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>()).Returns(StoreWriteResult.AlreadyExists);
 
         var decision = await _gate.CheckAsync(SignedIn(), TestContext.Current.CancellationToken);
 
         Assert.Equal(UserAccessDecision.Denied, decision);
-        await _audit.DidNotReceive().AppendAsync(Arg.Any<AuditEntry>(), Arg.Any<CancellationToken>());
+        await _audit.DidNotReceive().AppendAsync(
+            Arg.Is<AuditEntry>(entry => entry.EventType == AuditEventType.SignIn),
+            Arg.Any<CancellationToken>());
+        await _audit.Received(1).AppendAsync(
+            Arg.Is<AuditEntry>(entry => entry.EventType == AuditEventType.LockedUserDenied),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -170,7 +254,12 @@ public sealed class UserAccessGateTests : IDisposable
         var decision = await _gate.CheckAsync(SignedIn(), TestContext.Current.CancellationToken);
 
         Assert.Equal(UserAccessDecision.Denied, decision);
-        await _audit.DidNotReceive().AppendAsync(Arg.Any<AuditEntry>(), Arg.Any<CancellationToken>());
+        await _audit.DidNotReceive().AppendAsync(
+            Arg.Is<AuditEntry>(entry => entry.EventType == AuditEventType.SignIn),
+            Arg.Any<CancellationToken>());
+        await _audit.Received(1).AppendAsync(
+            Arg.Is<AuditEntry>(entry => entry.EventType == AuditEventType.LockedUserDenied),
+            Arg.Any<CancellationToken>());
         await _store.Received(1).ReplaceAsync(Arg.Any<User>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         Assert.True(_cache.TryGet(_userId, out var cached));
         Assert.Equal(UserStatus.Locked, cached.Status);
@@ -181,7 +270,7 @@ public sealed class UserAccessGateTests : IDisposable
     {
         _store.GetAsync(_userId, Arg.Any<CancellationToken>()).Returns(
             Task.FromResult<Versioned<User>?>(Stored(UserStatus.Active, Start - TimeSpan.FromHours(2))),
-            Task.FromResult<Versioned<User>?>(Stored(UserStatus.Active, Start, etag: "etag-2")));
+            Task.FromResult<Versioned<User>?>(Stored(UserStatus.Active, Start.AddSeconds(-1), etag: "etag-2")));
         _store.ReplaceAsync(Arg.Any<User>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(StoreWriteResult.Conflict);
 
         var decision = await _gate.CheckAsync(SignedIn(), TestContext.Current.CancellationToken);
@@ -479,7 +568,7 @@ public sealed class UserAccessGateTests : IDisposable
     }
 
     [Fact]
-    public async Task CheckAsync_PassesCancellationTokenToEveryStoreCall()
+    public async Task CheckAsync_FirstReadUsesRequestTokenAndSignInRecordingUsesItsOwnTimeout()
     {
         using var source = new CancellationTokenSource();
         var token = source.Token;
@@ -494,8 +583,12 @@ public sealed class UserAccessGateTests : IDisposable
         await _gate.CheckAsync(SignedIn(), token);
 
         var calls = _store.ReceivedCalls().Concat(_audit.ReceivedCalls()).ToList();
-        Assert.NotEmpty(calls);
-        Assert.All(calls, call => Assert.Equal(token, call.GetArguments()[^1]));
+        var requestBound = calls.Where(call => token.Equals(call.GetArguments()[^1])).ToList();
+        Assert.Equal(3, requestBound.Count);
+        Assert.All(requestBound, call => Assert.Equal(nameof(IUserStore.GetAsync), call.GetMethodInfo().Name));
+        Assert.All(
+            calls.Except(requestBound),
+            call => Assert.True(Assert.IsType<CancellationToken>(call.GetArguments()[^1]).CanBeCanceled));
     }
 
     [Fact]
@@ -536,6 +629,8 @@ public sealed class UserAccessGateTests : IDisposable
     {
         await _store.DidNotReceive().AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
         await _store.DidNotReceive().ReplaceAsync(Arg.Any<User>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _audit.DidNotReceive().AppendAsync(Arg.Any<AuditEntry>(), Arg.Any<CancellationToken>());
+        await _audit.DidNotReceive().AppendAsync(
+            Arg.Is<AuditEntry>(entry => entry.EventType != AuditEventType.LockedUserDenied),
+            Arg.Any<CancellationToken>());
     }
 }

@@ -1,6 +1,8 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
+using SharpVault.UnitTests.Support;
+using SharpVault.Application.Common.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -52,5 +54,6 @@ public sealed class SessionRevocationPurgeServiceTests
             ledger,
             Options.Create(new RecycleBinPurgeOptions { Enabled = enabled, InitialDelay = TimeSpan.Zero, Interval = LongInterval }),
             TimeProvider.System,
-            NullLogger<SessionRevocationPurgeService>.Instance);
+            NullLogger<SessionRevocationPurgeService>.Instance,
+            new SharpVaultMetrics(new TestMeterFactory()));
 }

@@ -18,4 +18,18 @@ public sealed class MaintenanceLease
     public DateTimeOffset? RunStartedAt { get; set; }
 
     public DateTimeOffset? LastCompletedAt { get; set; }
+
+    public string? RunTarget { get; set; }
+
+    public string? CompletedTarget { get; set; }
+
+    public string? RetiredTargets { get; set; }
+
+    public int? PassRewrapped { get; set; }
+
+    public int? PassConflicts { get; set; }
+
+    public int? PassSkippedOwners { get; set; }
+
+    public int? PassUnreadable { get; set; }
 }

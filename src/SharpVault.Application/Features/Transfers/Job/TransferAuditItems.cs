@@ -54,9 +54,9 @@ public static class TransferAuditItems
         newSecretId,
         job.Id,
         null,
+        $"originalSecretId={secretId:D}",
         null,
-        null,
-        SecretId: secretId);
+        SecretId: newSecretId);
 
     public static AdminAuditItem Skipped(TransferJob job, Guid secretId) => new(
         AuditEventType.TransferItemSkipped,

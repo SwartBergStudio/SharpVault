@@ -2,7 +2,7 @@
     <ChildContent>
         <SvStack Spacing="3">
             <SvText>Choose what happens to the contents of <strong>@FolderName</strong>. Everything deleted goes to the recycle bin. @SharedItemStatusText.SharingNoticeOnDelete</SvText>
-            <SvRadioGroup TValue="FolderDeleteModeDto?" Value="@_mode" ValueChanged="@SetMode">
+            <SvRadioGroup Id="folder-delete-mode" TValue="FolderDeleteModeDto?" Value="@_mode" ValueChanged="@SetMode">
                 <SvRadio Id="folder-delete-mode-move" TValue="FolderDeleteModeDto?" Value="@MoveMode">Move the contents to the parent folder, then delete this folder</SvRadio>
                 <SvRadio Id="folder-delete-mode-delete" TValue="FolderDeleteModeDto?" Value="@DeleteMode">Delete this folder and everything in it</SvRadio>
             </SvRadioGroup>

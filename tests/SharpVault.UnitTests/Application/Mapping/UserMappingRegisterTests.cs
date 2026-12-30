@@ -10,7 +10,7 @@ namespace SharpVault.UnitTests.Application.Mapping;
 
 public sealed class UserMappingRegisterTests
 {
-    private static readonly string[] DirectoryProperties = ["DisplayName", "Email", "LastSignInAt", "Status", "UserId"];
+    private static readonly string[] DirectoryProperties = ["DisplayName", "Email", "LastSignInAt", "ScheduledLockAt", "ScheduledLockId", "Status", "UserId"];
 
     private static TypeAdapterConfig ScannedConfig()
     {
@@ -87,7 +87,7 @@ public sealed class UserMappingRegisterTests
 
     [Fact]
     [Trait("Category", "Security")]
-    public void UserSummaryDto_Properties_AreDirectoryStatusAndLastSignInOnly()
+    public void UserSummaryDto_Properties_AreTheDirectoryFieldsAndTheAdminLockSchedule()
     {
         var names = typeof(UserSummaryDto).GetProperties().Select(property => property.Name).Order(StringComparer.Ordinal);
 

@@ -8,6 +8,10 @@ namespace SharpVault.Infrastructure.Audit;
 
 public sealed class AuditStorageMappingRegister : IRegister
 {
+    private const string IdFormat = "D";
+    private const string RowKeyIdFormat = "N";
+    private const char RowKeySeparator = '_';
+
     public void Register(TypeAdapterConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
@@ -37,5 +41,32 @@ public sealed class AuditStorageMappingRegister : IRegister
             .Map(d => d.ReasonCategory, s => s.ReasonCategory)
             .Ignore(d => d.ETag)
             .Ignore(d => d.Timestamp!);
+
+        config.NewConfig<AuditLogTableEntity, AuditEntry>()
+            .Map(d => d.Id, s => ParseRowKeyId(s.RowKey))
+            .Map(d => d.EventType, s => Enum.Parse<AuditEventType>(s.EventType))
+            .Map(d => d.ActorId, s => Guid.ParseExact(s.ActorId, IdFormat))
+            .Map(d => d.OwnerId, s => ParseOptionalId(s.OwnerId))
+            .Map(d => d.SecretId, s => ParseOptionalId(s.SecretId))
+            .Map(d => d.RecipientId, s => ParseOptionalId(s.RecipientId))
+            .Map(d => d.TransferId, s => ParseOptionalId(s.TransferId));
+
+        config.NewConfig<SecretAuditLogTableEntity, AuditEntry>()
+            .Map(d => d.Id, s => ParseRowKeyId(s.RowKey))
+            .Map(d => d.EventType, s => Enum.Parse<AuditEventType>(s.EventType))
+            .Map(d => d.ActorId, s => Guid.ParseExact(s.ActorId, IdFormat))
+            .Map(d => d.OwnerId, s => ParseOptionalId(s.OwnerId))
+            .Map(d => d.SecretId, s => ParseOptionalId(s.SecretId))
+            .Map(d => d.RecipientId, s => ParseOptionalId(s.RecipientId))
+            .Map(d => d.TransferId, s => ParseOptionalId(s.TransferId));
     }
+
+    private static Guid ParseRowKeyId(string rowKey)
+    {
+        var separator = rowKey.LastIndexOf(RowKeySeparator);
+        return Guid.ParseExact(rowKey[(separator + 1)..], RowKeyIdFormat);
+    }
+
+    private static Guid? ParseOptionalId(string? value) =>
+        value is null ? null : Guid.ParseExact(value, IdFormat);
 }

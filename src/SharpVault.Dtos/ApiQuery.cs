@@ -20,4 +20,12 @@ public static class ApiQuery
     public const string FiledFolderId = "filedFolderId";
 
     public const string SourceUserId = "sourceUserId";
+
+    public const string From = "from";
+
+    public const string To = "to";
+
+    public const string UserId = "userId";
+
+    public const string EventTypes = "eventTypes";
 }

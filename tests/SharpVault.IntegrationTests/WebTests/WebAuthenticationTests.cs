@@ -502,7 +502,7 @@ public sealed class WebAuthenticationTests(WebTestFactory factory)
             builder.UseSetting("AzureAd:ClientCredentials:0:ClientSecret", secret);
         });
 
-        var exception = Assert.ThrowsAny<Exception>(() => production.CreateClient());
+        var exception = Assert.ThrowsAny<Exception>(() => production.StartExpectingRefusal());
 
         Assert.Contains(Flatten(exception), candidate => candidate is InvalidOperationException);
         Assert.DoesNotContain(secret, exception.ToString(), StringComparison.Ordinal);
@@ -518,7 +518,7 @@ public sealed class WebAuthenticationTests(WebTestFactory factory)
             builder.UseSetting("WebGateway:Key", TestWebGateway.Key);
         });
 
-        var exception = Assert.ThrowsAny<Exception>(() => production.CreateClient());
+        var exception = Assert.ThrowsAny<Exception>(() => production.StartExpectingRefusal());
 
         Assert.Contains(Flatten(exception), candidate => candidate is InvalidOperationException);
     }
@@ -531,7 +531,7 @@ public sealed class WebAuthenticationTests(WebTestFactory factory)
     {
         using var broken = factory.WithWebHostBuilder(builder => builder.UseSetting("AzureAd:TenantId", tenant));
 
-        var exception = Assert.ThrowsAny<Exception>(() => broken.CreateClient());
+        var exception = Assert.ThrowsAny<Exception>(() => broken.StartExpectingRefusal());
 
         Assert.Contains(Flatten(exception), candidate => candidate is InvalidOperationException);
         if (tenant.Length > 0)
@@ -545,7 +545,7 @@ public sealed class WebAuthenticationTests(WebTestFactory factory)
     {
         using var broken = factory.WithWebHostBuilder(builder => builder.UseSetting("AzureAd:Instance", "http://login.microsoftonline.com/"));
 
-        var exception = Assert.ThrowsAny<Exception>(() => broken.CreateClient());
+        var exception = Assert.ThrowsAny<Exception>(() => broken.StartExpectingRefusal());
 
         Assert.Contains(Flatten(exception), candidate => candidate is InvalidOperationException);
     }

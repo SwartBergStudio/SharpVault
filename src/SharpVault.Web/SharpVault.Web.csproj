@@ -2,8 +2,18 @@
   <PropertyGroup>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <UserSecretsId>eaf4784d-acb3-4af7-a406-e61db7cdc3a3</UserSecretsId>
+    <NoWarn>$(NoWarn);EXTEXP0001</NoWarn>
+    <ContainerRepository>sharpvault-web</ContainerRepository>
+    <ContainerFamily>noble-chiseled-extra</ContainerFamily>
+    <ContainerUser>1654</ContainerUser>
   </PropertyGroup>
   <ItemGroup>
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Azure.Data.Tables" />
+    <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Keys" />
+    <PackageReference Include="Azure.Identity" />
     <PackageReference Include="Microsoft.Identity.Web" />
   </ItemGroup>
   <ItemGroup>

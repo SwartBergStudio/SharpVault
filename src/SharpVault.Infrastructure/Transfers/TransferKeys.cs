@@ -45,13 +45,6 @@ public static class TransferKeys
 
     public static string NoticeRowKey(Guid transferId) => Complement(transferId);
 
-    public static Guid? NoticeTransferIdFromRowKey(string rowKey)
-    {
-        ArgumentNullException.ThrowIfNull(rowKey);
-
-        return rowKey.Length == GuidTextLength ? TryParseComplement(rowKey) : null;
-    }
-
     private static Guid? TryParseComplement(string text)
     {
         var restored = Complement(text);

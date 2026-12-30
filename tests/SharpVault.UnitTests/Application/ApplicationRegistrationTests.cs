@@ -1,6 +1,7 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
+using System.Diagnostics.Metrics;
 using FluentValidation;
 using Mapster;
 using MapsterMapper;
@@ -13,10 +14,14 @@ using NSubstitute;
 using SharpVault.Application;
 using SharpVault.Application.Common.Behaviors;
 using SharpVault.Application.Common.Interfaces;
+using SharpVault.Application.Features.KeyRotation;
+using SharpVault.Application.Features.OneTimeLinks.Common;
+using SharpVault.Application.Features.Settings.Common;
 using SharpVault.Application.Features.Tenancy;
 using SharpVault.Application.Features.Transfers.Common;
 using SharpVault.Application.Features.Users.Access;
 using SharpVault.Application.Features.Users.Queries;
+using SharpVault.UnitTests.Support;
 
 namespace SharpVault.UnitTests.Application;
 
@@ -86,9 +91,12 @@ public sealed class ApplicationRegistrationTests
 
     private static void AddHostServices(IServiceCollection services)
     {
+        services.AddSingleton<IMeterFactory>(new TestMeterFactory());
         services.AddSingleton(Substitute.For<IUserStore>());
         services.AddSingleton(Substitute.For<IAuditLog>());
+        services.AddSingleton(Substitute.For<IAuditLogReader>());
         services.AddSingleton(Substitute.For<IUserAccessCache>());
+        services.AddSingleton(Substitute.For<ILockScheduleStore>());
         services.AddSingleton(Substitute.For<IVaultStore>());
         services.AddSingleton(Substitute.For<IShareInboxStore>());
         services.AddSingleton(Substitute.For<IUserDirectory>());
@@ -96,13 +104,20 @@ public sealed class ApplicationRegistrationTests
         services.AddSingleton(Substitute.For<ITransferJobStore>());
         services.AddSingleton(Substitute.For<ITransferStagingStore>());
         services.AddSingleton(Substitute.For<IOneTimeLinkStore>());
+        services.AddSingleton(Substitute.For<IOneTimeLinkAvailability>());
+        services.AddSingleton(Substitute.For<ISettingsStore>());
         services.AddSingleton(Substitute.For<ISessionRevocationLedger>());
         services.AddSingleton(Substitute.For<IEnvelopeEncryptor>());
+        services.AddSingleton(Substitute.For<IWrappingKeyProbe>());
+        services.AddSingleton(Substitute.For<IWrappedKeyStore>());
         services.AddScoped(_ => Substitute.For<IRequestMetadata>());
         services.AddSingleton(TimeProvider.System);
         services.AddScoped(_ => Substitute.For<ICurrentUser>());
         services.AddOptions<UserAccessOptions>();
         services.AddOptions<TenancyOptions>();
         services.AddOptions<TransferOptions>();
+        services.AddOptions<OneTimeLinkOptions>();
+        services.AddOptions<SessionTimeoutOptions>();
+        services.AddOptions<KeyRewrapOptions>();
     }
 }

@@ -43,6 +43,21 @@ public static class VaultKeys
     public static string FolderRowKey(Guid id, bool recycled) =>
         (recycled ? RecycledFolderPrefix : FolderPrefix) + id.ToString(GuidFormat, CultureInfo.InvariantCulture);
 
+    /// <summary>The key an item has after it moves into or out of the recycle bin. Null for a row that does not move.</summary>
+    public static string? MovedRowKeyOf(string rowKey)
+    {
+        ArgumentNullException.ThrowIfNull(rowKey);
+
+        return rowKey switch
+        {
+            _ when rowKey.StartsWith(RecycledSecretPrefix, StringComparison.Ordinal) => SecretPrefix + rowKey[RecycledSecretPrefix.Length..],
+            _ when rowKey.StartsWith(SecretPrefix, StringComparison.Ordinal) => RecycledSecretPrefix + rowKey[SecretPrefix.Length..],
+            _ when rowKey.StartsWith(RecycledFolderPrefix, StringComparison.Ordinal) => FolderPrefix + rowKey[RecycledFolderPrefix.Length..],
+            _ when rowKey.StartsWith(FolderPrefix, StringComparison.Ordinal) => RecycledFolderPrefix + rowKey[FolderPrefix.Length..],
+            _ => null,
+        };
+    }
+
     public static string VersionRowKey(Guid secretId, Guid versionId) =>
         VersionRangeStart(secretId) + versionId.ToString(GuidFormat, CultureInfo.InvariantCulture);
 

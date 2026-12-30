@@ -66,7 +66,7 @@ public sealed class TableTransferJobStore(TableServiceClient tableServiceClient)
 
         try
         {
-            await _table.SubmitTransactionAsync(actions, cancellationToken);
+            await _table.SubmitRecoverableAsync(actions, cancellationToken);
             return StoreWriteResult.Written;
         }
         catch (TableTransactionFailedException exception) when (exception.Status == ConflictStatus)
@@ -82,12 +82,7 @@ public sealed class TableTransferJobStore(TableServiceClient tableServiceClient)
 
         try
         {
-            var response = await _table.UpdateEntityAsync(
-                job.Adapt<TransferJobTableEntity>(),
-                new ETag(etag),
-                TableUpdateMode.Replace,
-                cancellationToken);
-            var newETag = response.Headers.ETag?.ToString();
+            var newETag = await _table.ReplaceRecoverableAsync(job.Adapt<TransferJobTableEntity>(), new ETag(etag), cancellationToken);
             return newETag is null ? await GetAsync(job.Id, cancellationToken) : new Versioned<TransferJob>(job, newETag);
         }
         catch (RequestFailedException exception) when (exception.Status is PreconditionFailedStatus or NotFoundStatus)
@@ -118,7 +113,7 @@ public sealed class TableTransferJobStore(TableServiceClient tableServiceClient)
 
         try
         {
-            await _table.SubmitTransactionAsync(actions, cancellationToken);
+            await _table.SubmitRecoverableAsync(actions, cancellationToken);
             return StoreWriteResult.Written;
         }
         catch (TableTransactionFailedException exception) when (exception.Status == PreconditionFailedStatus)

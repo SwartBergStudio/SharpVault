@@ -4,6 +4,7 @@
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using SharpVault.Infrastructure.Storage;
+using SharpVault.IntegrationTests.DataBackup.Support;
 using SharpVault.IntegrationTests.Factories;
 
 namespace SharpVault.IntegrationTests.ApiTests;
@@ -40,8 +41,8 @@ public sealed class TableStorageStartupTests(ApiTestFactory factory) : BaseInteg
         using var derived = CreateFactoryWithProbeTables(names);
         using var client = derived.CreateClient();
 
-        Assert.Equal(1 + names.Length, StorageRequests.Count);
-        Assert.Equal(1, StorageRequests.Requests.Count(request => request.Method == "GET"));
+        Assert.Equal(2 + names.Length, StorageRequests.Count);
+        Assert.Equal(2, StorageRequests.Requests.Count(request => request.Method == "GET"));
         Assert.Equal(names.Length, StorageRequests.Requests.Count(request => request.Method == "POST"));
         Assert.All(StorageRequests.Requests, request => Assert.False(request.IsEntityQuery));
         Assert.Empty(StorageRequests.QueriesWithoutPartitionKey());
@@ -60,10 +61,34 @@ public sealed class TableStorageStartupTests(ApiTestFactory factory) : BaseInteg
         using var second = CreateFactoryWithProbeTables(names);
         using var secondClient = second.CreateClient();
 
-        Assert.Equal(1, StorageRequests.Count);
-        Assert.Equal(1, StorageRequests.Requests.Count(request => request.Method == "GET"));
+        Assert.Equal(2, StorageRequests.Count);
+        Assert.Equal(2, StorageRequests.Requests.Count(request => request.Method == "GET"));
         Assert.DoesNotContain(StorageRequests.Requests, request => request.Method == "POST");
         Assert.Empty(StorageRequests.QueriesWithoutPartitionKey());
+    }
+
+    [Fact]
+    [Trait("Category", "Security")]
+    public async Task Startup_RestoreUnfinished_RefusesBeforeAnyJobOrSeederTouchesStorage()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var maintenance = Factory.StorageAdminClient.GetTableClient(TableNames.Maintenance);
+        await maintenance.UpsertEntityAsync(RestoreStorage.MarkerFor(Guid.NewGuid(), completed: false), cancellationToken: cancellationToken);
+        try
+        {
+            StorageRequests.Clear();
+            using var derived = CreateFactoryWithProbeTables();
+
+            var refused = Assert.Throws<InvalidOperationException>(() => derived.CreateClient());
+
+            Assert.Contains("restore", refused.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(StorageRequests.Requests, request => request.IsEntityQuery);
+            Assert.Contains(TableNames.Maintenance, StorageRequests.Requests[^1].Path, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await maintenance.DeleteEntityAsync(RestoreMarkerKeys.PartitionKey, RestoreMarkerKeys.RowKey, cancellationToken: cancellationToken);
+        }
     }
 
     [Fact]
@@ -90,7 +115,7 @@ public sealed class TableStorageStartupTests(ApiTestFactory factory) : BaseInteg
         using var firstClient = first.CreateClient();
 
         using var second = CreateFactoryWithProbeTables();
-        var exception = Record.Exception(() => second.CreateClient());
+        var exception = Record.Exception(() => second.StartExpectingRefusal());
 
         Assert.Null(exception);
     }
@@ -103,21 +128,14 @@ public sealed class TableStorageStartupTests(ApiTestFactory factory) : BaseInteg
         using var derived = Factory.WithWebHostBuilder(_ => { });
         using var client = derived.CreateClient();
 
-        Assert.Equal(1, StorageRequests.Requests.Count(request => request.Method == "GET"));
+        Assert.Equal(2, StorageRequests.Requests.Count(request => request.Method == "GET"));
         Assert.All(StorageRequests.Requests.Where(request => request.Method == "POST"), request => Assert.False(request.IsEntityQuery));
         Assert.True(StorageRequests.Requests.Count(request => request.Method == "POST") <= TableNames.All.Count);
         AssertNoQueryWithoutPartitionKey();
     }
 
     [Fact]
-    public void Startup_TableNamesAll_ContainsTheNineTablesInOrder()
-    {
-        Assert.Equal([TableNames.Users, TableNames.AuditLog, TableNames.Vaults, TableNames.SecretAuditLog, TableNames.Maintenance, TableNames.ShareInbox, TableNames.TransferJobs, TableNames.SessionRevocations, TableNames.OneTimeLinks], TableNames.All);
-        Assert.Equal(["Users", "AuditLog", "Vaults", "SecretAuditLog", "Maintenance", "ShareInbox", "TransferJobs", "SessionRevocations", "OneTimeLinks"], TableNames.All);
-    }
-
-    [Fact]
-    public async Task Startup_DefaultTableSet_CreatesAllNineTables()
+    public async Task Startup_DefaultTableSet_CreatesAllThirteenTables()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await foreach (var table in Factory.StorageAdminClient.QueryAsync(cancellationToken: cancellationToken))

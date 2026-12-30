@@ -30,4 +30,6 @@ public static class VaultLimits
     public static readonly TimeSpan RecycleBinRetention = TimeSpan.FromDays(30);
 
     public static readonly TimeSpan CommittedAuditTimeout = TimeSpan.FromSeconds(30);
+
+    public static readonly TimeSpan LockConsequencesTimeout = TimeSpan.FromMinutes(2);
 }

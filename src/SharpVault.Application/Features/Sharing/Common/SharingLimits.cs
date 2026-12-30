@@ -11,11 +11,7 @@ public static class SharingLimits
     public const int GrantReadLimit = MaxGrantsPerItem * 2;
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 100;
-    public const int DirectorySearchLimit = 10;
-    public const int MaxDirectoryRowsScanned = 1000;
     public const int ItemReadParallelism = 16;
-    public const int DirectoryStatusParallelism = 4;
-    public const int SearchMinLength = 3;
     public const int SearchMaxLength = 100;
     public const int MaxEmptyInboxPagesPerCall = 20;
     public const int RevokeAttempts = 3;

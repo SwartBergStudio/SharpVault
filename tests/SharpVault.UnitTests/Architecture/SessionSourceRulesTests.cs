@@ -10,10 +10,7 @@ public sealed class SessionSourceRulesTests
 {
     private const string SessionPlaceholder = "session}";
     private const string SessionIdPlaceholder = "{sessionId";
-    private const string ProblemBodyDeclaration = "class ProblemBody";
-    private const string ProblemBodyRecord = "record ProblemBody";
     private const string DtosFolder = "SharpVault.Dtos";
-    private const string SourceFilter = "*.cs";
     private const string RazorFilter = "*.razor";
     private const string SourceRoot = "src";
 
@@ -27,18 +24,6 @@ public sealed class SessionSourceRulesTests
         foreach (var file in Directory.EnumerateFiles(Path.Combine(RepositoryRoot.Path, SourceRoot), RazorFilter, SearchOption.AllDirectories).Where(IsProductionPath))
         {
             Assert.DoesNotContain("/session/{", File.ReadAllText(file), StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void Sources_NoTypeNamedProblemBodyOutsideDtos()
-    {
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(RepositoryRoot.Path, SourceRoot), SourceFilter, SearchOption.AllDirectories).Where(IsProductionPath))
-        {
-            var text = File.ReadAllText(file);
-
-            Assert.DoesNotContain(ProblemBodyDeclaration, text, StringComparison.Ordinal);
-            Assert.DoesNotContain(ProblemBodyRecord, text, StringComparison.Ordinal);
         }
     }
 

@@ -17,7 +17,7 @@ Used by the vault (Stage 4), sharing (Stage 5) and transfers (Stage 6, which use
 
 Not built yet:
 
-- No rewrap maintenance job. `RewrapDataKeyAsync` exists, but nothing calls it yet.
+- The rewrap maintenance job exists. It runs in the API and calls `RewrapDataKeyAsync` (see [DEPLOYMENT.md](DEPLOYMENT.md#the-key-encryption-key-vault-data)).
 - No Key Vault or key provisioning. The Key Vault provider is code only and is tested with fakes.
 - No one-time link encryption on the server. That happens in the browser (see [One-time links](#one-time-links)).
 
@@ -169,7 +169,7 @@ Startup rules, checked in this order:
 ## Key Vault setup
 
 1. Create an RSA key in the vault. Use RSA 3072 or larger, and an HSM-backed key in production.
-2. Give the app identity (its managed identity in Azure) the built-in **Key Vault Crypto User** role, scoped to the vault or the key. The role allows `wrapKey` and `unwrapKey`, and it includes key read. With key read, the SDK wraps locally after the first read, so wrapping makes no remote call. Without key read, each wrap costs one remote `wrapKey`.
+2. Give the app identity (its managed identity in Azure) the built-in **Key Vault Crypto Service Encryption User** role, scoped to the key. The role allows `wrapKey` and `unwrapKey`, and it includes key read. With key read, the SDK wraps locally after the first read, so wrapping makes no remote call. Without key read, each wrap costs one remote `wrapKey`.
 3. Set `Encryption__KeyVaultKeyId` to the **versionless** key id.
 4. Use `Encryption__Provider=KeyVault` outside Development, or leave it unset.
 
@@ -183,7 +183,7 @@ The application uses no account keys or SAS tokens for Key Vault. Local runs use
 2. Restart the API. A new version is used for new wraps after the restart, because the SDK caches the public key per process.
 3. Old wrapped keys keep unwrapping with the version recorded in their key id.
 4. Never disable or delete an old version while any wrapped key references it. The data becomes unreadable, and the failure surfaces as a `RequestFailedException` with status 403 or 404.
-5. `RewrapDataKeyAsync` moves a wrapped key to the newest version. The rewrap maintenance job is not built yet. Until it exists, do not retire old versions.
+5. `RewrapDataKeyAsync` moves a wrapped key to the newest version. The rewrap maintenance job moves keys to the newest version. Do not disable or delete an old key version until the audit log shows `DataKeyRewrapCompleted` for the new version. The steps are in [DEPLOYMENT.md](DEPLOYMENT.md#the-key-encryption-key-vault-data).
 
 ## Local development
 
@@ -208,7 +208,7 @@ Encryption__KeyVaultKeyId=https://<vault>.vault.azure.net/keys/<key>
 az login
 ```
 
-Your Azure identity needs the Key Vault Crypto User role on that key. This is a manual smoke test. It is not automated.
+Your Azure identity needs the Key Vault Crypto Service Encryption User role on that key. This is a manual smoke test. It is not automated.
 
 ## Logging and errors
 

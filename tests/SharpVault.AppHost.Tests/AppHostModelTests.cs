@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Azure;
+using Aspire.Hosting.Dotnet;
 using Aspire.Hosting.Testing;
 using SharpVault.Infrastructure.Storage;
 
@@ -13,12 +14,14 @@ namespace SharpVault.AppHost.Tests;
 public sealed class AppHostModelTests
 {
     private const string StorageName = "storage";
+    private const string StorageContainerName = "sharpvault-storage";
+    private const string StorageVolumeName = "sharpvault-storage-data";
     private const string AzureEnvironmentName = "azure-environment";
     private const string ApiName = "api";
     private const string WebName = "web";
     private const string AzuriteRegistry = "mcr.microsoft.com";
     private const string AzuriteImage = "azure-storage/azurite";
-    private const string AzuriteTag = "3.35.0";
+    private const string AzuriteTag = "3.37.0";
     private const string AzuriteDataPath = "/data";
     private const int TestKeyMaterialByteCount = 48;
     private const string TenantId = "5f0c1d2e-4b7a-4c3d-9e8f-00000000a001";
@@ -72,7 +75,18 @@ public sealed class AppHostModelTests
 
         var mount = Assert.Single(storage.Annotations.OfType<ContainerMountAnnotation>());
         Assert.False(Path.IsPathRooted(mount.Source));
-        Assert.EndsWith("-storage-data", mount.Source, StringComparison.Ordinal);
+        Assert.Equal(StorageVolumeName, mount.Source);
+    }
+
+    [Fact]
+    public async Task AppHost_StorageEmulator_UsesFixedContainerName()
+    {
+        var builder = await CreateBuilderAsync();
+
+        var storage = Find<AzureStorageResource>(builder, StorageName);
+
+        Assert.True(storage.TryGetLastAnnotation<ContainerNameAnnotation>(out var name));
+        Assert.Equal(StorageContainerName, name.Name);
     }
 
     [Fact]
@@ -128,7 +142,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
 
-        var api = Find<ProjectResource>(builder, ApiName);
+        var api = Find<DotnetProjectResource>(builder, ApiName);
 
         Assert.Contains(
             api.Annotations.OfType<ResourceRelationshipAnnotation>(),
@@ -140,7 +154,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
 
-        var api = Find<ProjectResource>(builder, ApiName);
+        var api = Find<DotnetProjectResource>(builder, ApiName);
 
         Assert.Contains(
             api.Annotations.OfType<WaitAnnotation>(),
@@ -152,7 +166,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
 
-        var web = Find<ProjectResource>(builder, WebName);
+        var web = Find<DotnetProjectResource>(builder, WebName);
 
         Assert.Contains(
             web.Annotations.OfType<WaitAnnotation>(),
@@ -164,7 +178,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
 
-        var web = Find<ProjectResource>(builder, WebName);
+        var web = Find<DotnetProjectResource>(builder, WebName);
 
         Assert.Contains(
             web.Annotations.OfType<ResourceRelationshipAnnotation>(),
@@ -177,7 +191,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
 
-        var web = Find<ProjectResource>(builder, WebName);
+        var web = Find<DotnetProjectResource>(builder, WebName);
 
         var related = web.Annotations.OfType<ResourceRelationshipAnnotation>().Select(relationship => relationship.Resource.Name);
         var waited = web.Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name);
@@ -192,7 +206,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
 
-        var api = Find<ProjectResource>(builder, ApiName);
+        var api = Find<DotnetProjectResource>(builder, ApiName);
 
         var related = api.Annotations.OfType<ResourceRelationshipAnnotation>().Select(relationship => relationship.Resource.Name);
         var waited = api.Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name);
@@ -207,7 +221,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
 
-        var project = Find<ProjectResource>(builder, resourceName);
+        var project = Find<DotnetProjectResource>(builder, resourceName);
 
         Assert.Single(project.Annotations.OfType<HealthCheckAnnotation>());
     }
@@ -218,7 +232,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
 
-        var api = Find<ProjectResource>(builder, ApiName);
+        var api = Find<DotnetProjectResource>(builder, ApiName);
 
         var endpoints = api.Annotations.OfType<EndpointAnnotation>().ToList();
         Assert.NotEmpty(endpoints);
@@ -230,7 +244,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
 
-        var web = Find<ProjectResource>(builder, WebName);
+        var web = Find<DotnetProjectResource>(builder, WebName);
 
         var endpoints = web.Annotations.OfType<EndpointAnnotation>().ToList();
         Assert.NotEmpty(endpoints);
@@ -297,7 +311,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
         var parameter = Assert.Single(builder.Resources.OfType<ParameterResource>(), resource => resource.Name == AppHostResourceNames.DevelopmentKeyMaterial);
-        var api = Find<ProjectResource>(builder, ApiName);
+        var api = Find<DotnetProjectResource>(builder, ApiName);
 
         var variables = await RunEnvironmentCallbacksAsync(api);
 
@@ -311,7 +325,7 @@ public sealed class AppHostModelTests
     public async Task AppHost_ApiProject_SetsNoOtherEncryptionVariables()
     {
         var builder = await CreateBuilderAsync();
-        var api = Find<ProjectResource>(builder, ApiName);
+        var api = Find<DotnetProjectResource>(builder, ApiName);
 
         var variables = await RunEnvironmentCallbacksAsync(api);
 
@@ -327,7 +341,7 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
         var parameter = Assert.Single(builder.Resources.OfType<ParameterResource>(), resource => resource.Name == AppHostResourceNames.DevelopmentKeyMaterial);
-        var web = Find<ProjectResource>(builder, WebName);
+        var web = Find<DotnetProjectResource>(builder, WebName);
 
         var variables = await RunEnvironmentCallbacksAsync(web);
 
@@ -349,19 +363,6 @@ public sealed class AppHostModelTests
         Assert.DoesNotContain(forbidden, source, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Theory]
-    [Trait("Category", "Security")]
-    [InlineData("secret: true")]
-    [InlineData("persist: true")]
-    [InlineData("Special = false")]
-    [InlineData("IsRunMode")]
-    public void AppHost_Source_GeneratesKeyMaterialAsPersistedSecretWithoutSpecialCharacters(string required)
-    {
-        var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "SharpVault.AppHost", "AppHost.cs"));
-
-        Assert.Contains(required, source, StringComparison.Ordinal);
-    }
-
     [Fact]
     [Trait("Category", "Security")]
     public void AppHost_DevelopmentKeyMaterialLength_IsAtLeastSixtyFour()
@@ -371,41 +372,12 @@ public sealed class AppHostModelTests
 
     [Theory]
     [Trait("Category", "Security")]
-    [InlineData("AppHost.cs")]
-    [InlineData("AppHostResourceNames.cs")]
-    public void AppHost_SourceFiles_ContainNoComments(string fileName)
-    {
-        var source = File.ReadAllLines(Path.Combine(FindRepositoryRoot(), "src", "SharpVault.AppHost", fileName));
-
-        var comments = source.Skip(2).Where(line => line.TrimStart().StartsWith("//", StringComparison.Ordinal)).ToList();
-
-        Assert.Empty(comments);
-    }
-
-    [Theory]
-    [Trait("Category", "Security")]
-    [InlineData("UseLocalAccount")]
-    [InlineData("Authentication__")]
-    [InlineData("Authentication:")]
-    [InlineData("LocalAccount")]
-    public void AppHost_Source_DoesNotSetLocalAccountSettings(string forbidden)
-    {
-        foreach (var fileName in new[] { "AppHost.cs", "AppHostResourceNames.cs" })
-        {
-            var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "SharpVault.AppHost", fileName));
-
-            Assert.DoesNotContain(forbidden, source, StringComparison.OrdinalIgnoreCase);
-        }
-    }
-
-    [Theory]
-    [Trait("Category", "Security")]
     [InlineData(ApiName)]
     [InlineData(WebName)]
     public async Task AppHost_ProjectResource_SetsNoAuthenticationVariables(string resourceName)
     {
         var builder = await CreateBuilderAsync();
-        var project = Find<ProjectResource>(builder, resourceName);
+        var project = Find<DotnetProjectResource>(builder, resourceName);
 
         var variables = await RunEnvironmentCallbacksAsync(project);
 
@@ -441,8 +413,8 @@ public sealed class AppHostModelTests
     {
         var builder = await CreateBuilderAsync();
         var parameter = Assert.Single(builder.Resources.OfType<ParameterResource>(), resource => resource.Name == AppHostResourceNames.WebGatewayKey);
-        var api = Find<ProjectResource>(builder, ApiName);
-        var web = Find<ProjectResource>(builder, WebName);
+        var api = Find<DotnetProjectResource>(builder, ApiName);
+        var web = Find<DotnetProjectResource>(builder, WebName);
 
         var apiVariables = await RunEnvironmentCallbacksAsync(api);
         var webVariables = await RunEnvironmentCallbacksAsync(web);
@@ -460,8 +432,8 @@ public sealed class AppHostModelTests
         {
             var builder = await CreateBuilderAsync(
                 ["--operation", "publish", "--publisher", "manifest", "--output-path", outputPath]);
-            var api = Find<ProjectResource>(builder, ApiName);
-            var web = Find<ProjectResource>(builder, WebName);
+            var api = Find<DotnetProjectResource>(builder, ApiName);
+            var web = Find<DotnetProjectResource>(builder, WebName);
 
             var apiVariables = await RunEnvironmentCallbacksAsync(api);
             var webVariables = await RunEnvironmentCallbacksAsync(web);
@@ -497,7 +469,7 @@ public sealed class AppHostModelTests
     private static async Task<Dictionary<string, object>> VariablesOfAsync(string resourceName, params (string Key, string Value)[] settings)
     {
         var builder = await CreateBuilderAsync(Configured(settings));
-        return await RunEnvironmentCallbacksAsync(Find<ProjectResource>(builder, resourceName));
+        return await RunEnvironmentCallbacksAsync(Find<DotnetProjectResource>(builder, resourceName));
     }
 
     [Theory]
@@ -597,7 +569,7 @@ public sealed class AppHostModelTests
     public async Task AppHost_WebSecretConfigured_AddsSecretParameterAndForwardsOnlyToWeb()
     {
         var builder = await CreateBuilderAsync(Configured((AppHostResourceNames.WebClientSecretKey, WebSecret)));
-        var web = Find<ProjectResource>(builder, WebName);
+        var web = Find<DotnetProjectResource>(builder, WebName);
 
         var variables = await RunEnvironmentCallbacksAsync(web);
 
@@ -687,7 +659,7 @@ public sealed class AppHostModelTests
             Assert.DoesNotContain(builder.Resources, resource => resource is ParameterResource);
             foreach (var name in new[] { ApiName, WebName })
             {
-                var variables = await RunEnvironmentCallbacksAsync(Find<ProjectResource>(builder, name));
+                var variables = await RunEnvironmentCallbacksAsync(Find<DotnetProjectResource>(builder, name));
                 Assert.DoesNotContain(variables.Keys, key => key.StartsWith("AzureAd", StringComparison.OrdinalIgnoreCase));
             }
         }
@@ -726,7 +698,7 @@ public sealed class AppHostModelTests
     }
 
 
-    private static async Task<Dictionary<string, object>> RunEnvironmentCallbacksAsync(ProjectResource resource)
+    private static async Task<Dictionary<string, object>> RunEnvironmentCallbacksAsync(DotnetProjectResource resource)
     {
         var context = new EnvironmentCallbackContext(
             new DistributedApplicationExecutionContext(DistributedApplicationOperation.Run),

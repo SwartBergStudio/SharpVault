@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Application.Common.Models;
+using SharpVault.Application.Features.Users.Common;
+using SharpVault.Application.Features.Vault.Common;
 using SharpVault.Domain.Audit;
 using SharpVault.Domain.Users;
 
@@ -14,6 +16,7 @@ public sealed partial class UserAccessGate(
     IUserStore users,
     IAuditLog auditLog,
     IUserAccessCache cache,
+    LockedAccessAuditThrottle deniedAudits,
     TimeProvider timeProvider,
     IOptions<UserAccessOptions> options,
     ILogger<UserAccessGate> logger) : IUserAccessGate
@@ -25,9 +28,9 @@ public sealed partial class UserAccessGate(
         var now = timeProvider.GetUtcNow();
         if (cache.TryGet(user.UserId, out var cached))
         {
-            if (cached.Status != UserStatus.Active)
+            if (UserLockRules.IsLockedAt(cached.Status, cached.ScheduledLockAt, now))
             {
-                return UserAccessDecision.Denied;
+                return await DenyLockedAsync(user);
             }
 
             if (!IsSignInDue(cached.LastSignInAt, now)
@@ -43,11 +46,11 @@ public sealed partial class UserAccessGate(
             return await ProvisionAsync(user, now, cancellationToken);
         }
 
-        if (stored.Value.Status != UserStatus.Active)
+        if (UserLockRules.IsLockedAt(stored.Value.Status, stored.Value.ScheduledLockAt, now))
         {
             CacheState(stored.Value);
             LogLockedUserDenied(logger, user.UserId);
-            return UserAccessDecision.Denied;
+            return await DenyLockedAsync(user);
         }
 
         if (IsSignInDue(stored.Value.LastSignInAt, now))
@@ -82,14 +85,14 @@ public sealed partial class UserAccessGate(
     [LoggerMessage(Level = LogLevel.Error, Message = "Sign-in audit entry for user {UserId} could not be written")]
     private static partial void LogSignInAuditFailed(ILogger logger, Guid userId, Exception exception);
 
-    private static UserAccessDecision Decide(UserStatus status) =>
-        status == UserStatus.Active ? UserAccessDecision.Allowed : UserAccessDecision.Denied;
+    [LoggerMessage(Level = LogLevel.Error, Message = "Denied-access audit entry for user {UserId} could not be written ({ExceptionType})")]
+    private static partial void LogDeniedAuditFailed(ILogger logger, Guid userId, string exceptionType);
 
     private bool IsSignInDue(DateTimeOffset lastSignInAt, DateTimeOffset now) =>
         now - lastSignInAt >= options.Value.SignInRecordInterval;
 
     private void CacheState(User user) =>
-        cache.Set(user.Id, new CachedUserAccess(user.Status, user.LastSignInAt, user.IsAdmin, user.RoleObservedAt));
+        cache.Set(user.Id, new CachedUserAccess(user.Status, user.LastSignInAt, user.IsAdmin, user.RoleObservedAt, user.ScheduledLockAt));
 
     private static (bool IsAdmin, DateTimeOffset? ObservedAt) ObserveRole(bool storedIsAdmin, DateTimeOffset? storedAt, SignedInUser user) =>
         RoleObservation.IsNewer(storedIsAdmin, storedAt, user.IsAdmin, user.TokenIssuedAt)
@@ -111,13 +114,15 @@ public sealed partial class UserAccessGate(
             RoleObservedAt = observedAt,
         };
 
-        var result = await users.AddAsync(newUser, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var recording = new CancellationTokenSource(VaultLimits.CommittedAuditTimeout, timeProvider);
+        var result = await users.AddAsync(newUser, recording.Token);
         if (result != StoreWriteResult.Written)
         {
-            return await ReloadAsync(user.UserId, cancellationToken);
+            return await ReloadAsync(user, recording.Token);
         }
 
-        await AppendSignInAsync(user, now, cancellationToken);
+        await AppendSignInAsync(user, now, recording.Token);
         CacheState(newUser);
         LogUserProvisioned(logger, user.UserId);
         return UserAccessDecision.Allowed;
@@ -140,16 +145,20 @@ public sealed partial class UserAccessGate(
             LastSignInAt = now,
             IsAdmin = isAdmin,
             RoleObservedAt = observedAt,
+            ScheduledLockId = stored.Value.ScheduledLockId,
+            ScheduledLockAt = stored.Value.ScheduledLockAt,
         };
 
-        var result = await users.ReplaceAsync(updated, stored.ETag, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var recording = new CancellationTokenSource(VaultLimits.CommittedAuditTimeout, timeProvider);
+        var result = await users.ReplaceAsync(updated, stored.ETag, recording.Token);
         if (result != StoreWriteResult.Written)
         {
             LogSignInWriteConflict(logger, user.UserId);
-            return await ReloadAsync(user.UserId, cancellationToken);
+            return await ReloadAsync(user, recording.Token);
         }
 
-        await AppendSignInAsync(user, now, cancellationToken);
+        await AppendSignInAsync(user, now, recording.Token);
         CacheState(updated);
         LogSignInRecorded(logger, user.UserId);
         return UserAccessDecision.Allowed;
@@ -170,13 +179,15 @@ public sealed partial class UserAccessGate(
             LastSignInAt = stored.Value.LastSignInAt,
             IsAdmin = user.IsAdmin,
             RoleObservedAt = user.TokenIssuedAt,
+            ScheduledLockId = stored.Value.ScheduledLockId,
+            ScheduledLockAt = stored.Value.ScheduledLockAt,
         };
 
         var result = await users.ReplaceAsync(updated, stored.ETag, cancellationToken);
         if (result != StoreWriteResult.Written)
         {
             LogSignInWriteConflict(logger, user.UserId);
-            return await ReloadAsync(user.UserId, cancellationToken);
+            return await ReloadAsync(user, cancellationToken);
         }
 
         CacheState(updated);
@@ -184,13 +195,52 @@ public sealed partial class UserAccessGate(
         return UserAccessDecision.Allowed;
     }
 
-    private async Task<UserAccessDecision> ReloadAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task<UserAccessDecision> ReloadAsync(SignedInUser user, CancellationToken cancellationToken)
     {
-        var reloaded = await users.GetAsync(userId, cancellationToken)
+        var reloaded = await users.GetAsync(user.UserId, cancellationToken)
             ?? throw new InvalidOperationException(UserAccessMessages.UserRowMissing);
 
         CacheState(reloaded.Value);
-        return Decide(reloaded.Value.Status);
+        if (UserLockRules.IsLockedAt(reloaded.Value.Status, reloaded.Value.ScheduledLockAt, timeProvider.GetUtcNow()))
+        {
+            return await DenyLockedAsync(user);
+        }
+
+        return UserAccessDecision.Allowed;
+    }
+
+    private async Task<UserAccessDecision> DenyLockedAsync(SignedInUser user)
+    {
+        if (deniedAudits.TryClaim(user.UserId))
+        {
+            await AppendLockedDeniedAsync(user);
+        }
+
+        return UserAccessDecision.Denied;
+    }
+
+    private async Task AppendLockedDeniedAsync(SignedInUser user)
+    {
+        var entry = new AuditEntry
+        {
+            Id = Guid.NewGuid(),
+            EventType = AuditEventType.LockedUserDenied,
+            ActorId = user.UserId,
+            TargetId = null,
+            OccurredAt = timeProvider.GetUtcNow(),
+            IpAddress = UserProfileText.NormalizeIpAddress(user.IpAddress),
+            Reason = null,
+        };
+
+        using var timeout = new CancellationTokenSource(VaultLimits.CommittedAuditTimeout, timeProvider);
+        try
+        {
+            await auditLog.AppendAsync(entry, timeout.Token);
+        }
+        catch (Exception exception)
+        {
+            LogDeniedAuditFailed(logger, user.UserId, exception.GetType().Name);
+        }
     }
 
     private async Task AppendSignInAsync(SignedInUser user, DateTimeOffset now, CancellationToken cancellationToken)

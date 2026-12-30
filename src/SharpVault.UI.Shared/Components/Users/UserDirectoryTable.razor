@@ -24,6 +24,10 @@ else
                     <SvColumn TItem="UserSummaryDto" Header="Email" Value="@(user => user.Email)" />
                     <SvColumn TItem="UserSummaryDto" Header="Status" Context="user">
                         <StatusChip Status="@StatusOf(user)" Label="@StatusLabel(user)" />
+                        @if (PendingLockAt(user) is { } pendingAt)
+                        {
+                            <p id="@($"user-lock-scheduled-{user.UserId:D}")" class="mud-text-secondary">Lock scheduled for @StampText.For(pendingAt)</p>
+                        }
                     </SvColumn>
                     <SvColumn TItem="UserSummaryDto" Header="Last sign-in" Value="@LastSignIn" />
                     <SvColumn TItem="UserSummaryDto" Header="User id" Context="user">
@@ -32,15 +36,20 @@ else
                     <SvColumn TItem="UserSummaryDto" Header="Actions" Context="user">
                         <div class="d-flex flex-wrap gap-2">
                             <SvButton Id="@($"user-counts-{user.UserId:D}")" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.Vault" Disabled="IsCommandRunning" OnClick="@(_ => ShowCounts(user))">Counts</SvButton>
+                            <SvButton Id="@($"user-audit-{user.UserId:D}")" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.History" Href="@AuditRoutes.ForUser(user.UserId)">Audit</SvButton>
                             @if (user.UserId != _callerId)
                             {
                                 @if (user.Status == UserStatusDto.Active)
                                 {
-                                    <SvButton Id="@($"user-lock-{user.UserId:D}")" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.Lock" Disabled="IsCommandRunning" OnClick="@(_ => AskLock(user, unlock: false))">Lock</SvButton>
+                                    <SvButton Id="@($"user-lock-{user.UserId:D}")" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.Lock" Disabled="IsCommandRunning" OnClick="@(_ => AskLock(user, LockDialogMode.Lock))">Lock</SvButton>
                                 }
                                 else
                                 {
-                                    <SvButton Id="@($"user-unlock-{user.UserId:D}")" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.Unlock" Disabled="IsCommandRunning" OnClick="@(_ => AskLock(user, unlock: true))">Unlock</SvButton>
+                                    <SvButton Id="@($"user-unlock-{user.UserId:D}")" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.Unlock" Disabled="IsCommandRunning" OnClick="@(_ => AskLock(user, LockDialogMode.Unlock))">Unlock</SvButton>
+                                }
+                                @if (CanCancelSchedule(user))
+                                {
+                                    <SvButton Id="@($"user-cancel-lock-{user.UserId:D}")" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.Unlock" Disabled="IsCommandRunning" OnClick="@(_ => AskLock(user, LockDialogMode.CancelSchedule))">Cancel lock</SvButton>
                                 }
                                 <SvButton Id="@($"user-transfer-{user.UserId:D}")" Variant="SvButtonVariant.Secondary" Icon="@SvIcons.Transfer" Href="@TransferRoutes.NewTransferFrom(user.UserId)">Transfer</SvButton>
                             }
@@ -64,7 +73,7 @@ else
             }
         </ChildContent>
     </DataStateView>
-    <LockUserDialog Open="@(_target is not null)" Unlock="_unlocking" Busy="IsCommandRunning" OnConfirm="ConfirmLockAsync" OnCancel="CancelLock" />
+    <LockUserDialog Open="@(_target is not null)" Mode="_mode" Busy="IsCommandRunning" OnConfirm="ConfirmLockAsync" OnCancel="CancelLock" />
     <SvDialog IdPrefix="user-counts-dialog" Title="@CountsTitle" Open="@(_countsUser is not null)" OnCancel="CloseCounts">
         <ChildContent>
             @if (_countsUser is { } counted)

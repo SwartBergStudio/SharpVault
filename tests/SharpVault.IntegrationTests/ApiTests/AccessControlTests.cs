@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SharpVault.Application.Common.Interfaces;
+using SharpVault.Domain.Audit;
 using SharpVault.IntegrationTests.Authentication;
 using SharpVault.IntegrationTests.Factories;
 using SharpVault.IntegrationTests.Storage;
@@ -93,7 +94,7 @@ public sealed class AccessControlTests(ApiTestFactory factory) : ApiSecurityTest
         var response = await GetWithTokenAsync(MePath, builder.Build());
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal(0, StorageRequests.Count);
+        SettingsReadAssertions.AssertOnlySettingsReads(StorageRequests.Requests);
         Assert.Equal(0, await UserRows.CountAsync(GetUsersTable(), cancellationToken));
     }
 
@@ -127,7 +128,7 @@ public sealed class AccessControlTests(ApiTestFactory factory) : ApiSecurityTest
         var response = await GetWithTokenAsync(AdminUsersPath, token);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal(0, StorageRequests.Count);
+        SettingsReadAssertions.AssertOnlySettingsReads(StorageRequests.Requests);
         Assert.Equal(0, await UserRows.CountAsync(GetUsersTable(), cancellationToken));
     }
 
@@ -157,7 +158,7 @@ public sealed class AccessControlTests(ApiTestFactory factory) : ApiSecurityTest
         var response = await client.GetAsync(MePath, cancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal(0, StorageRequests.Count);
+        SettingsReadAssertions.AssertOnlySettingsReads(StorageRequests.Requests);
     }
 
     [Fact]
@@ -171,7 +172,9 @@ public sealed class AccessControlTests(ApiTestFactory factory) : ApiSecurityTest
         var response = await client.GetAsync(MePath, cancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Empty(await ListAuditRowsAsync());
+        var rows = await ListAuditRowsAsync();
+        Assert.InRange(rows.Count, 0, 1);
+        Assert.All(rows, row => Assert.Equal(nameof(AuditEventType.LockedUserDenied), row["EventType"]));
     }
 
     [Fact]
@@ -502,7 +505,7 @@ public sealed class AccessControlTests(ApiTestFactory factory) : ApiSecurityTest
         var response = await Client.GetAsync(MePath, cancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Empty(await ListAuditRowsAsync());
+        await AssertAtMostOneLockedDeniedAuditAsync();
         AssertNoQueryWithoutPartitionKey();
     }
 
@@ -526,7 +529,7 @@ public sealed class AccessControlTests(ApiTestFactory factory) : ApiSecurityTest
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         var after = await RequireUserRowAsync(TestUsers.User.ObjectId);
         Assert.Equal(before.ETag, after.ETag);
-        Assert.Empty(await ListAuditRowsAsync());
+        await AssertAtMostOneLockedDeniedAuditAsync();
         AssertNoQueryWithoutPartitionKey();
     }
 

@@ -11,7 +11,9 @@
                 {
                     <SvText Id="nav-admin-heading" Kind="SvTextKind.Overline" Class="sv-sidenav__group">Administration</SvText>
                     <SvNavLink Id="nav-admin-users" Href="@AccountRoutes.AdminUsers" Icon="@SvIcons.Admin">Users</SvNavLink>
+                    <SvNavLink Id="nav-admin-settings" Href="@SettingsRoutes.AdminSettings" Icon="@SvIcons.Settings">Settings</SvNavLink>
                     <SvNavLink Id="nav-admin-transfers" Href="@TransferRoutes.Transfers" Icon="@SvIcons.Transfer">Transfers</SvNavLink>
+                    <SvNavLink Id="nav-admin-audit" Href="@AuditRoutes.AdminAudit" Icon="@SvIcons.History">Audit log</SvNavLink>
                 }
             </SvNavMenu>
         </SvDrawer>

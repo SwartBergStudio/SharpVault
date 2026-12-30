@@ -15,6 +15,7 @@ using SharpVault.Application.Features.Vault.Common;
 using SharpVault.Domain.Audit;
 using SharpVault.Domain.Vaults;
 using SharpVault.Dtos;
+using SharpVault.Dtos.Audit;
 using SharpVault.Dtos.Sharing;
 using SharpVault.Dtos.Transfers;
 using SharpVault.Dtos.Users;
@@ -100,6 +101,34 @@ public sealed class TransferCollisionTests(ApiTestFactory factory) : TransferTes
     }
 
     [Fact]
+    public async Task SecretActivity_TransferCollision_RenamedSecretHasTransferEntryTargetCopyHasNone()
+    {
+        await WarmUpAllAsync(TestUsers.Admin, TestUsers.SecondAdmin, TestUsers.User, TestUsers.OtherUser);
+        var owner = ApiAs(TestUsers.User);
+        var x = Ok(await owner.CreateSecretAsync(new CreateSecretRequestDto { Type = SecretTypeDto.Login, Name = "X", Value = XValue }));
+        Ok(await owner.CreateSecretAsync(new CreateSecretRequestDto { Type = SecretTypeDto.Login, Name = "Y", Value = YValue }));
+        Ok(await ApiAs(TestUsers.OtherUser).CreateSecretAsync(new CreateSecretRequestDto { Type = SecretTypeDto.Login, Name = "Own", Value = XValue }));
+        await PlantSourceCopyAtTargetAsync(x.Id);
+
+        var transfer = await RequestAsync(TestUsers.Admin, TestUsers.User, TestUsers.OtherUser);
+        await ApproveAsync(TestUsers.SecondAdmin, transfer);
+        var settled = await RunUntilSettledAsync(TestUsers.Admin, transfer.Id, TransferStateDto.Completed);
+
+        Assert.Equal(TransferStateDto.Completed, settled.State);
+        Assert.Equal(1, settled.RenamedItemCount);
+
+        var renamedId = VaultIds.TransferredSecretIdFor(transfer.Id, x.Id);
+        var renamedActivity = await TargetActivityAsync(renamedId);
+        Assert.Single(renamedActivity, entry => entry.EventType == AuditEventTypeDto.SecretTransferredUnderNewId);
+        Assert.DoesNotContain(renamedActivity, entry => entry.EventType == AuditEventTypeDto.SecretTransferred);
+
+        var targetCopyActivity = await TargetActivityAsync(x.Id);
+        Assert.DoesNotContain(
+            targetCopyActivity,
+            entry => entry.EventType is AuditEventTypeDto.SecretTransferred or AuditEventTypeDto.SecretTransferredUnderNewId);
+    }
+
+    [Fact]
     public async Task OutOfSelectionSecretWithTargetCopy_GrantStaysWithSource()
     {
         await WarmUpAllAsync(TestUsers.Admin, TestUsers.SecondAdmin, TestUsers.User, TestUsers.OtherUser);
@@ -157,6 +186,15 @@ public sealed class TransferCollisionTests(ApiTestFactory factory) : TransferTes
         var ring = await vaults.GetKeyRingAsync(TestUsers.OtherUser.ObjectId, Token)
             ?? throw new InvalidOperationException("The target ring is missing.");
         await vaults.SubmitAsync(TestUsers.OtherUser.ObjectId, [VaultChange.TouchKeyRing(ring.ETag), VaultChange.AddSecret(copy)], Token);
+    }
+
+    private async Task<List<SecretActivityDto>> TargetActivityAsync(Guid secretId)
+    {
+        var result = await ApiAs(TestUsers.OtherUser).SendAsync<SecretActivityPageDto>(
+            HttpMethod.Get,
+            VaultTestApi.Bind(ApiRoutes.VaultSecretActivity, ("secretId", secretId)));
+        Assert.True(result.Response.IsSuccessStatusCode, $"The activity request failed with {result.Response.StatusCode}.");
+        return result.Body?.Items ?? throw new InvalidOperationException("The activity response had no body.");
     }
 
     private async Task<string> PlantTargetCopyAsync(Guid targetId, Guid transferId, Guid secretId, CancellationToken cancellationToken)

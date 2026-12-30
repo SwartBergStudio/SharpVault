@@ -5,7 +5,6 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
-using SharpVault.Dtos.Users;
 using SharpVault.UI.Shared.Components.Users;
 using SharpVault.UnitTests.Support.Theme;
 
@@ -17,17 +16,17 @@ public sealed class LockUserDialogTests : ShellTestContext
 
     private const string ShortReason = "too short";
 
-    private LockUserRequestDto? _confirmed;
+    private LockDialogResult? _confirmed;
 
     private IRenderedComponent<MudDialogProvider> _provider = default!;
 
-    private void RenderOpen(bool unlock = false)
+    private void RenderOpen(LockDialogMode mode = LockDialogMode.Lock)
     {
         _provider = RenderDialogProviders();
         Render<LockUserDialog>(parameters => parameters
             .Add(dialog => dialog.Open, true)
-            .Add(dialog => dialog.Unlock, unlock)
-            .Add(dialog => dialog.OnConfirm, EventCallback.Factory.Create<LockUserRequestDto>(this, request => _confirmed = request)));
+            .Add(dialog => dialog.Mode, mode)
+            .Add(dialog => dialog.OnConfirm, EventCallback.Factory.Create<LockDialogResult>(this, result => _confirmed = result)));
     }
 
     [Fact]
@@ -51,13 +50,13 @@ public sealed class LockUserDialogTests : ShellTestContext
         await _provider.Find("#user-lock-dialog-confirm").ClickAsync(new MouseEventArgs());
 
         Assert.NotNull(_confirmed);
-        Assert.Equal(LongEnoughReason, _confirmed.Reason);
+        Assert.Equal(LongEnoughReason, _confirmed.Request.Reason);
     }
 
     [Fact]
     public void Unlock_UsesTheUnlockIdsAndNoLockIds()
     {
-        RenderOpen(unlock: true);
+        RenderOpen(LockDialogMode.Unlock);
 
         Assert.NotNull(_provider.Find("#user-unlock-dialog-reason"));
         Assert.Empty(_provider.FindAll("#user-lock-dialog-reason"));

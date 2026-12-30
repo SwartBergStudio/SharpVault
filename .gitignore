@@ -430,3 +430,6 @@ FodyWeavers.xsd
 # Working plans and specs are never committed
 .github/spec/*
 !.github/spec/.gitkeep
+
+# SharpVault backup data files never go into source
+*.svbk

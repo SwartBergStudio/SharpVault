@@ -1,6 +1,7 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using SharpVault.Dtos.Users;
 using SharpVault.UI.Shared.Components.Base;
@@ -20,6 +21,8 @@ public sealed partial class UserDirectoryTable
     public const string LoadMoreFailedText = "More users could not be loaded. Try again.";
     public const string LockedText = "User locked.";
     public const string UnlockedText = "User unlocked.";
+    public const string LockScheduledText = "Lock scheduled.";
+    public const string ScheduleCancelledText = "Scheduled lock cancelled.";
 
 
 
@@ -30,7 +33,10 @@ public sealed partial class UserDirectoryTable
     private bool _forbidden;
     private UserSummaryDto? _target;
     private UserSummaryDto? _countsUser;
-    private bool _unlocking;
+    private LockDialogMode _mode;
+
+    [Inject]
+    private TimeProvider Time { get; set; } = default!;
 
     protected override async Task<ApiResponse<UserPageDto>> LoadAsync(CancellationToken cancellationToken)
     {
@@ -84,10 +90,10 @@ public sealed partial class UserDirectoryTable
         _continuation = page.ContinuationToken;
     }
 
-    private void AskLock(UserSummaryDto user, bool unlock)
+    private void AskLock(UserSummaryDto user, LockDialogMode mode)
     {
         _target = user;
-        _unlocking = unlock;
+        _mode = mode;
     }
 
     private void CancelLock() => _target = null;
@@ -98,7 +104,7 @@ public sealed partial class UserDirectoryTable
 
     private string CountsTitle => $"Vault contents for {_countsUser?.DisplayName}";
 
-    private Task ConfirmLockAsync(LockUserRequestDto request)
+    private Task ConfirmLockAsync(LockDialogResult result)
     {
         var target = _target;
         if (target is null)
@@ -106,22 +112,26 @@ public sealed partial class UserDirectoryTable
             return Task.CompletedTask;
         }
 
-        var unlocking = _unlocking;
-        return RunApiCommandAsync(
-            token => unlocking
-                ? UsersClient.UnlockAsync(target.UserId, request, token)
-                : UsersClient.LockAsync(target.UserId, request, token),
-            response => ApplyLockResponseAsync(response, unlocking),
-            ShowLockFailed);
+        return _mode switch
+        {
+            LockDialogMode.Unlock => RunChangeAsync(token => UsersClient.UnlockAsync(target.UserId, result.Request, token)),
+            LockDialogMode.CancelSchedule when target.ScheduledLockId is { } scheduleId =>
+                RunChangeAsync(token => UsersClient.CancelScheduledLockAsync(target.UserId, scheduleId, result.Request, token)),
+            LockDialogMode.CancelSchedule => Task.CompletedTask,
+            _ => RunChangeAsync(token => UsersClient.LockOrScheduleAsync(target.UserId, result, token)),
+        };
     }
 
-    private Task ApplyLockResponseAsync(ApiResponse<UserSummaryDto> response, bool unlocking)
+    private Task RunChangeAsync(Func<CancellationToken, Task<ApiResponse<UserSummaryDto>>> call) =>
+        RunApiCommandAsync(call, ApplyLockResponseAsync, ShowLockFailed);
+
+    private Task ApplyLockResponseAsync(ApiResponse<UserSummaryDto> response)
     {
         _target = null;
         if (response.Status == ApiCallStatus.Success && response.Value is { } updated)
         {
             ReplaceRow(updated);
-            _status.Show(unlocking ? UnlockedText : LockedText, AlertKind.Success);
+            _status.Show(SuccessText(updated), AlertKind.Success);
         }
         else
         {
@@ -130,6 +140,19 @@ public sealed partial class UserDirectoryTable
 
         return Task.CompletedTask;
     }
+
+    private string SuccessText(UserSummaryDto updated) => _mode switch
+    {
+        LockDialogMode.Unlock => UnlockedText,
+        LockDialogMode.CancelSchedule => ScheduleCancelledText,
+        _ => updated.ScheduledLockAt is null ? LockedText : LockScheduledText,
+    };
+
+    private static DateTimeOffset? PendingLockAt(UserSummaryDto user) =>
+        user.Status == UserStatusDto.Active ? user.ScheduledLockAt : null;
+
+    private bool CanCancelSchedule(UserSummaryDto user) =>
+        user.ScheduledLockId is not null && PendingLockAt(user) is { } pendingAt && pendingAt > Time.GetUtcNow();
 
     private void ShowLockFailed()
     {

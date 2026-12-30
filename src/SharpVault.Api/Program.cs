@@ -11,13 +11,17 @@ using SharpVault.Api.OpenApi;
 using SharpVault.Api.RateLimiting;
 using SharpVault.Api.Security;
 using SharpVault.Application;
+using OpenTelemetry.Metrics;
+using SharpVault.Application.Common.Diagnostics;
 using SharpVault.Infrastructure;
 using SharpVault.ServiceDefaults;
+using SharpVault.ServiceDefaults.Hosting;
 using SharpVault.ServiceDefaults.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter(SharpVaultMetrics.MeterName, "Microsoft.AspNetCore.RateLimiting"));
 builder.Services.AddApplication();
 builder.AddInfrastructure();
 builder.Services.AddProblemDetails();
@@ -28,9 +32,11 @@ builder.AddApiAuthentication();
 builder.AddUserDirectory();
 builder.Services.AddApiDocumentation();
 builder.AddVaultRateLimiting();
+builder.AddProductionHosting();
 
 var app = builder.Build();
 
+app.UseProductionHosting();
 app.UseSecurityHeaders(SecurityHeadersPolicy.ForApi(app.Environment.IsDevelopment()));
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -42,6 +48,8 @@ app.UseOutputCache();
 app.MapApiDocumentation();
 app.MapMeEndpoints();
 app.MapAdminUserEndpoints();
+app.MapAdminSettingsEndpoints();
+app.MapAdminAuditEndpoints();
 app.MapVaultSecretEndpoints();
 app.MapVaultHistoryEndpoints();
 app.MapVaultFolderEndpoints();

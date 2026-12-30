@@ -308,7 +308,7 @@ public sealed class VaultRateLimitTests(ApiTestFactory factory) : VaultTestBase(
     {
         using var host = Factory.WithWebHostBuilder(builder => builder.UseSetting(key, value));
 
-        var exception = Assert.ThrowsAny<Exception>(() => host.CreateClient());
+        var exception = Assert.ThrowsAny<Exception>(() => host.StartExpectingRefusal());
 
         Assert.Contains(FlattenExceptions(exception), inner => inner is OptionsValidationException);
     }

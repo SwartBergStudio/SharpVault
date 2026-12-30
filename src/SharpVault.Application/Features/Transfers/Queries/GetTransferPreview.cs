@@ -58,6 +58,7 @@ public sealed class GetTransferPreviewQueryHandler(
             SourceUserId = source.Value.Id,
             SourceDisplayName = source.Value.DisplayName,
             SourceStatus = TransferEnumMap.ToDto(source.Value.Status),
+            SourceScheduledLockAt = source.Value.Status == UserStatus.Active ? source.Value.ScheduledLockAt : null,
             ItemCount = inventory.Rows.Count(row => row.Kind == VaultItemKind.ActiveSecret),
             RecycledItemCount = inventory.Rows.Count(row => row.Kind == VaultItemKind.RecycledSecret),
             FolderCount = inventory.Rows.Count(row => row.Kind == VaultItemKind.ActiveFolder),

@@ -13,6 +13,8 @@ public sealed class TransferPreviewDto
 
     public UserStatusDto SourceStatus { get; set; }
 
+    public DateTimeOffset? SourceScheduledLockAt { get; set; }
+
     public int ItemCount { get; set; }
 
     public int RecycledItemCount { get; set; }

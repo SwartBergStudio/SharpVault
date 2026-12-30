@@ -7,11 +7,12 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 var tables = builder.AddAzureStorage(AppHostResourceNames.Storage)
     .RunAsEmulator(emulator => emulator
-        .WithDataVolume()
+        .WithContainerName(AppHostResourceNames.StorageContainer)
+        .WithDataVolume(AppHostResourceNames.StorageVolume)
         .WithLifetime(ContainerLifetime.Persistent))
     .AddTables(AppHostResourceNames.Tables);
 
-var api = builder.AddProject<Projects.SharpVault_Api>(AppHostResourceNames.Api)
+var api = builder.AddDotnetProject(AppHostResourceNames.Api, AppHostResourceNames.ApiProjectPath)
     .WithReference(tables)
     .WaitFor(tables)
     .WithHttpHealthCheck(AppHostResourceNames.HealthPath);
@@ -26,7 +27,7 @@ if (builder.ExecutionContext.IsRunMode)
     api.WithEnvironment(AppHostResourceNames.DevelopmentKeyMaterialVariable, developmentKeyMaterial);
 }
 
-var web = builder.AddProject<Projects.SharpVault_Web>(AppHostResourceNames.Web)
+var web = builder.AddDotnetProject(AppHostResourceNames.Web, AppHostResourceNames.WebProjectPath)
     .WithExternalHttpEndpoints()
     .WithReference(api)
     .WaitFor(api)

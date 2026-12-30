@@ -22,7 +22,7 @@ Blazor web app · .NET MAUI mobile and desktop apps · Azure Table Storage · Mi
 
 > ⚠️ **Status: Early development.** SharpVault has not been independently security-audited. Please don't use it as your only store for important credentials yet.
 >
-> So far the repository contains the solution foundation (build, local Aspire setup, storage registration, CI), the encryption core (envelope encryption and key wrap providers), Microsoft Entra ID sign-in limited to one tenant with app roles, a local development sign-in for Development runs, and the Vault Steel theme on MudBlazor. The vault (secrets, folders, history, recycle bin and the password generator) is built on the `feature/local-debug-auth` branch, together with sharing with colleagues (Stage 5) and admin lock, unlock and transfers with second-admin approval (Stage 6). The work since the last commit is not committed or merged yet. One-time share links, scheduled locks and audit log search are not built. The unticked features below are planned and not built. Status and open items are in [docs/PROGRESS.md](docs/PROGRESS.md).
+> So far the repository contains the solution foundation (build, local Aspire setup, storage registration, CI), the encryption core (envelope encryption and key wrap providers), Microsoft Entra ID sign-in limited to one tenant with app roles, a local development sign-in for Development runs, and the Vault Steel theme on MudBlazor. The vault (secrets, folders, history, recycle bin and the password generator) is built on the `feature/local-debug-auth` branch, together with sharing with colleagues (Stage 5) and admin lock, unlock and transfers with second-admin approval (Stage 6). The work since the last commit is not committed or merged yet. The enterprise-readiness work on `feature/enterprise-readiness` (one-time share links, scheduled locks, audit log search and CSV export, admin settings, key rewrap and deployment settings) is not merged. Its Azure, Entra ID and Key Vault behaviour is not verified against a real tenant. The same branch also has the operations work: a Key Vault key version that refreshes without a restart, health states that do not take the fleet out on a Key Vault or API outage, a reveal limit shared across API instances, container images built in CI, and the backup and restore tool. None of it has been run against Azure, Entra ID or a container orchestrator. The unticked features below are planned and not built. Status and open items are in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## ✨ Why SharpVault?
 
@@ -54,18 +54,21 @@ The full specification is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 - [x] Each user sees only their own vault and what is shared with them
 
 ### Administration (see [docs/TRANSFERS.md](docs/TRANSFERS.md))
-- [x] Lock users out: their next API call is refused, and an open page ends within about a minute (scheduled locks are not built yet)
+- [x] Lock users out: their next API call is refused, and an open page ends within about a minute. An admin can also schedule a lock for a later time
 - [x] See a user's secret count and the shares they have given, on demand, with no names (the list itself makes no count calls)
 - [x] Transfer a user's vault when they leave, are dismissed or change role
 - [x] Every transfer needs a written reason and approval by a second admin
 - [x] Admins never see other users' secrets unless they receive them through an approved transfer or a share
-- [ ] Audit log search and CSV export (audit entries are already written for every reveal, share, lock and transfer)
+- [x] Audit log search and CSV export for admins, and the activity of each secret for its owner (see [docs/AUDIT.md](docs/AUDIT.md))
 
 ### Security
 - [x] AES-256-GCM encryption with a unique key per secret, wrapped by your Azure Key Vault (the Key Vault provider is tested with fakes and is not provisioned yet)
 - [x] Microsoft Entra ID sign-in, limited to your tenant, with `SharpVault.Admin` and `SharpVault.User` roles
 - [ ] Managed identity access to Table Storage and Key Vault, no secrets in configuration
-- [x] Clipboard auto-clear and idle auto-lock (the idle timeout is set by configuration, the clipboard timeout is fixed, and there is no admin screen yet)
+- [x] Clipboard auto-clear and idle auto-lock (an admin sets both timeouts on the organisation settings page)
+- [x] Deployment settings that refuse to start outside Development without host filtering, trusted forwarded headers and the Web's Key Vault-protected sign-in key ring (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))
+- [x] Key rewrap job that moves wrapped data keys to the newest Key Vault key version, with audit rows for each run
+- [x] Backup and restore tool: encrypted backup files with a signed manifest, an operator-held key, and a restore that writes only into empty tables and needs `--confirm-rollback` (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#backup-and-restore))
 
 ### Platforms
 - [ ] Blazor web app
@@ -116,6 +119,7 @@ SharpVault/
 │   ├── SharpVault.Api/               # ASP.NET Core minimal API host
 │   ├── SharpVault.UI.Shared/         # Razor Class Library (shared UI on MudBlazor, API clients)
 │   ├── SharpVault.Web/               # Blazor web app host
+│   ├── SharpVault.Backup/            # Backup and restore console tool (encrypted files, runs outside the API and the Web)
 │   ├── SharpVault.Maui/              # .NET MAUI Blazor Hybrid app (planned in feature/maui-app)
 │   ├── SharpVault.AppHost/           # Aspire orchestration for local development
 │   └── SharpVault.ServiceDefaults/   # OpenTelemetry, health checks, security headers, request limits
@@ -127,7 +131,7 @@ SharpVault/
 │   └── SharpVault.Benchmarks/        # BenchmarkDotNet benchmarks for encryption (not a test project)
 ├── eng/
 │   └── CoverageGate.cs               # Coverage threshold check used in CI
-├── docs/                             # Requirements, progress, local development, storage, encryption, vault, sharing, transfers, testing, Entra setup, theme
+├── docs/                             # Requirements, progress, local development, storage, encryption, vault, sharing, transfers, audit, testing, Entra setup, deployment, theme
 └── .github/                          # CI and Dependabot
 ```
 
@@ -166,7 +170,9 @@ dotnet run --project src/SharpVault.AppHost
 
 With no Entra ID settings in Development, the web app starts in local mode. Its sign-in page is a picker with four local accounts, and no Entra ID tenant is needed. To sign in with Entra ID instead, set the settings described in [docs/ENTRA-SETUP.md](docs/ENTRA-SETUP.md). Both hosts read the same settings at startup. They stop with an error if only one of the two ids is set, or if neither is set outside Development.
 
-After startup the Aspire dashboard shows the API, the web app and Azurite. Azurite uses a persistent container and data volume, so your local data survives between debug sessions. For the HTTPS profile, run `dotnet dev-certs https --trust` if you get a certificate error.
+To run the API and the web app outside the AppHost, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). It lists the required settings, the roles, the proxy setup and the key rotation steps.
+
+After startup the Aspire dashboard shows the API, the web app and Azurite. Azurite uses a persistent container named `sharpvault-storage` and a data volume named `sharpvault-storage-data`, so your local data survives between debug sessions. For the HTTPS profile, run `dotnet dev-certs https --trust` if you get a certificate error.
 
 The web app has a home page with a sign-in link. Signed-in users who open `/` go to the vault, and the side navigation has no Home link. It also has a vault for signed-in users (secrets, folders, history and the recycle bin), a "Shared with me" page, an account page, an admin users page for administrators, an admin transfers page for administrators (new transfers, approvals and the transfer detail), and access-denied, signed-out, sign-in-error and not-found pages. The API answers `/health` and `/alive` anonymously, returns 401 without a valid token, and returns 403 for a signed-in caller who has no accepted role or who is locked. The OpenAPI document and Scalar are available in Development only. Local mode details are in [docs/LOCAL-DEV.md](docs/LOCAL-DEV.md).
 

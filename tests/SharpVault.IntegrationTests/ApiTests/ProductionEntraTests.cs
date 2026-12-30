@@ -88,7 +88,7 @@ public sealed class ProductionEntraTests(ProductionApiTestFactory factory)
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting(key, value));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         var invalid = Assert.IsType<InvalidOperationException>(exception);
         Assert.Equal(expectedMessage, invalid.Message);
@@ -107,7 +107,7 @@ public sealed class ProductionEntraTests(ProductionApiTestFactory factory)
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting(key, string.Empty));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.IsType<InvalidOperationException>(exception);
     }
@@ -120,7 +120,7 @@ public sealed class ProductionEntraTests(ProductionApiTestFactory factory)
     {
         using var derived = factory.WithWebHostBuilder(builder => builder.UseSetting(key, value));
 
-        var exception = Record.Exception(() => derived.CreateClient());
+        var exception = Record.Exception(() => derived.StartExpectingRefusal());
 
         Assert.IsType<InvalidOperationException>(exception);
     }

@@ -8,6 +8,7 @@
   <Folder Name="/src/">
     <Project Path="src/SharpVault.Api/SharpVault.Api.csproj" />
     <Project Path="src/SharpVault.AppHost/SharpVault.AppHost.csproj" />
+    <Project Path="src/SharpVault.Backup/SharpVault.Backup.csproj" />
     <Project Path="src/SharpVault.Authentication/SharpVault.Authentication.csproj" />
     <Project Path="src/SharpVault.Application/SharpVault.Application.csproj" />
     <Project Path="src/SharpVault.Domain/SharpVault.Domain.csproj" />

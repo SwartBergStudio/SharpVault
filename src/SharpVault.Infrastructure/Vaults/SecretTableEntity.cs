@@ -4,10 +4,11 @@
 using System.Runtime.Serialization;
 using Azure;
 using Azure.Data.Tables;
+using SharpVault.Infrastructure.Storage;
 
 namespace SharpVault.Infrastructure.Vaults;
 
-internal sealed class SecretTableEntity : ITableEntity, IBinaryPayload
+internal sealed class SecretTableEntity : ITableEntity, IWriteStamped, IBinaryPayload
 {
     public string PartitionKey { get; set; } = string.Empty;
 
@@ -16,6 +17,8 @@ internal sealed class SecretTableEntity : ITableEntity, IBinaryPayload
     public DateTimeOffset? Timestamp { get; set; }
 
     public ETag ETag { get; set; }
+
+    public string? WriteId { get; set; }
 
     public string Type { get; set; } = string.Empty;
 

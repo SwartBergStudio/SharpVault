@@ -1,6 +1,7 @@
 // SharpVault - Copyright (c) SwartBergStudio.
 // Licensed under the GNU Affero General Public License v3.0. See LICENSE in the project root.
 
+using SharpVault.Application.Common.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -26,7 +27,8 @@ public sealed class RecycleBinPurgeServiceTests : IDisposable
         _purger,
         Options.Create(new RecycleBinPurgeOptions { Enabled = enabled, InitialDelay = InitialDelay, Interval = Interval }),
         _time,
-        _logger);
+        _logger,
+        new SharpVaultMetrics(new TestMeterFactory()));
 
     [Fact]
     public async Task Disabled_NeverCallsPurger()

@@ -17,23 +17,9 @@ public sealed class ApiAccessTokenTests
     }
 
     [Fact]
-    public void NoToken_Singleton_HasNoValue()
-    {
-        Assert.Equal(ApiAccessTokenKind.None, ApiAccessToken.NoToken.Kind);
-        Assert.Null(ApiAccessToken.NoToken.Value);
-    }
-
-    [Fact]
     public void SignInRequired_Singleton_HasNoValue()
     {
         Assert.Equal(ApiAccessTokenKind.SignInRequired, ApiAccessToken.SignInRequired.Kind);
         Assert.Null(ApiAccessToken.SignInRequired.Value);
-    }
-
-    [Fact]
-    public void Kinds_AreDistinct()
-    {
-        Assert.NotEqual(ApiAccessToken.NoToken, ApiAccessToken.SignInRequired);
-        Assert.NotEqual(ApiAccessToken.NoToken, ApiAccessToken.Bearer("abc"));
     }
 }

@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SharpVault.Application.Common.Diagnostics;
 using SharpVault.Application.Common.Interfaces;
 using SharpVault.Infrastructure.Maintenance;
 
@@ -13,7 +14,8 @@ public sealed partial class SessionRevocationPurgeService(
     ISessionRevocationLedger ledger,
     IOptions<RecycleBinPurgeOptions> options,
     TimeProvider timeProvider,
-    ILogger<SessionRevocationPurgeService> logger) : BackgroundService
+    ILogger<SessionRevocationPurgeService> logger,
+    SharpVaultMetrics metrics) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -44,9 +46,11 @@ public sealed partial class SessionRevocationPurgeService(
         try
         {
             await ledger.PurgeExpiredAsync(timeProvider.GetUtcNow(), cancellationToken);
+            metrics.JobRunCompleted(BackgroundJobNames.SessionRevocationPurge);
         }
         catch (Exception exception) when (!(exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
+            metrics.JobRunFailed(BackgroundJobNames.SessionRevocationPurge);
             LogPurgeFailed(logger, exception.GetType().Name);
         }
     }

@@ -24,7 +24,7 @@ public sealed class ShareStoreTests(ApiTestFactory factory) : BaseIntegrationTes
     private static readonly string[] ExpectedColumns =
     [
         "GrantedAt", "GrantedByDisplayName", "GrantedById", "ItemId", "ItemKind", "ModifiedAt", "Permission",
-        "RecipientDisplayName", "RecipientEmail", "RecipientId",
+        "RecipientDisplayName", "RecipientEmail", "RecipientId", "WriteId",
     ];
 
     private readonly Guid _owner = Guid.NewGuid();

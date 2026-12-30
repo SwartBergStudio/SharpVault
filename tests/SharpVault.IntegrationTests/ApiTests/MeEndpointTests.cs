@@ -19,7 +19,7 @@ namespace SharpVault.IntegrationTests.ApiTests;
 [Trait("Category", "Security")]
 public sealed class MeEndpointTests(ApiTestFactory factory) : ApiSecurityTestBase(factory)
 {
-    private static readonly string[] ExpectedProperties = ["displayName", "isAdmin", "userId"];
+    private static readonly string[] ExpectedProperties = ["clipboardClearSeconds", "displayName", "idleLockTimeoutSeconds", "isAdmin", "userId"];
 
     [Fact]
     public async Task GetMe_User_ReturnsOwnIdNameAndNotAdmin()

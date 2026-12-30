@@ -8,4 +8,6 @@ namespace SharpVault.Infrastructure.Encryption.KeyVault;
 public interface IKeyVaultCryptographyClientFactory
 {
     CryptographyClient GetClient(Uri keyId);
+
+    CryptographyClient CreateClient(Uri keyId);
 }
